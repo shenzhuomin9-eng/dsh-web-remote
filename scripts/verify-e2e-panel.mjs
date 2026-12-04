@@ -1,13 +1,13 @@
 import fs from "node:fs";
 import vm from "node:vm";
-import { createAccessConsole } from "file:///C:/Users/szm/Documents/deepseek-harness/default-workspace/dsh-web-remote/lib/index.js";
+import { createAccessConsole } from "../lib/index.js";
 
 const inst = createAccessConsole({ plugin: { logLevel: "error", singleInstance: false }, gateway: { host: "127.0.0.1", port: 41809 }, access: { key: "k-1234567890abcdef1234567890abcd" } });
 await inst.start(); await inst.ready;
 const payload = await (await fetch("http://127.0.0.1:41809/api/access/bootstrap")).json();
 await inst.stop();
 
-const src = fs.readFileSync("C:/Users/szm/Documents/deepseek-harness/default-workspace/dsh-web-remote/client/index.js", "utf8");
+const src = fs.readFileSync("../client/index.js", "utf8");
 const captured = {};
 const fakeReact = {
   createElement: (type, props, ...kids) => ({ type, props: props || {}, kids: kids.flat().filter(Boolean) }),

@@ -1,4 +1,4 @@
-import { refreshSnapshot, bootstrapState } from "file:///C:/Users/szm/Documents/deepseek-harness/default-workspace/dsh-web-remote/lib/bootstrap.js";
+import { refreshSnapshot, bootstrapState } from "../lib/bootstrap.js";
 const dir = "D:/dsh-home/dsh-web-remote";
 await refreshSnapshot(dir);
 const s = bootstrapState({ stateDir: dir, lanPort: 41794, key: "k" });

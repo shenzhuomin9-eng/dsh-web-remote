@@ -1,4 +1,4 @@
-import { buildCards, CARD_ORDER, RELAY_PORT } from "file:///C:/Users/szm/Documents/deepseek-harness/default-workspace/dsh-web-remote/lib/cards.js";
+import { buildCards, CARD_ORDER, RELAY_PORT } from "../lib/cards.js";
 let pass = 0, fail = 0;
 const chk = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? "ok   " : "FAIL ") + n + (x ? "  [" + x + "]" : "")) };
 

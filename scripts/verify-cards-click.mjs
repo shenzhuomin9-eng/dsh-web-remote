@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import vm from "node:vm";
-import { buildCards, RELAY_PORT } from "file:///C:/Users/szm/Documents/deepseek-harness/default-workspace/dsh-web-remote/lib/cards.js";
+import { buildCards, RELAY_PORT } from "../lib/cards.js";
 const cards = buildCards({ stateDir: "C:/tmp/none", lanIp: () => "192.168.76.75", lanPort: 41794, key: "k", lanListening: true,
   tailscale: { loggedIn: true, hostname: "h.ts.net", funnelOn: true }, worker: {}, relay: { port: RELAY_PORT, listening: false } });
 cards.forEach((c, i) => { if (c.order !== i + 1) throw new Error("order mismatch " + c.id) });
@@ -15,7 +15,7 @@ const ctx = { window: { __ModuleLoader__: { load: (d) => { ctx.def = d } }, open
   },
   location: { hostname: "127.0.0.1", origin: "http://127.0.0.1:5188" }, navigator: { clipboard: { writeText: async () => {} } },
   console, setInterval: () => 0, clearInterval: () => {}, setTimeout: () => 0 };
-vm.createContext(ctx); vm.runInContext(fs.readFileSync("C:/Users/szm/Documents/deepseek-harness/default-workspace/dsh-web-remote/client/index.js", "utf8"), ctx);
+vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL("../client/index.js", import.meta.url), "utf8"), ctx);
 let Section = null;
 ctx.def.factory(ctx.require, {}, {}).apply({ require: ctx.require, slots: { inject: (n, cb) => cb(), register: (o, f) => { Section = f } } });
 const tree = Section();

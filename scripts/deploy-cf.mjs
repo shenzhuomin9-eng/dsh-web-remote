@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { verifyToken, listAccounts, ensureKv, deployWorker, enableSubdomain, putKv, workerSource } from "file:///C:/Users/szm/Documents/deepseek-harness/default-workspace/dsh-web-remote/lib/worker-deploy.js";
+import { verifyToken, listAccounts, ensureKv, deployWorker, enableSubdomain, putKv, workerSource } from "../lib/worker-deploy.js";
 
 const token = process.env.CF_TOKEN;
 const out = {};

@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process";
 import http from "node:http";
+import { fileURLToPath } from "node:url";
 
-const ROOT = "C:/Users/szm/Documents/deepseek-harness/default-workspace/dsh-web-remote";
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
 function wait(ms) { return new Promise((r) => setTimeout(r, ms)) }
 function req(url, opts) {
   return new Promise((resolve, reject) => {

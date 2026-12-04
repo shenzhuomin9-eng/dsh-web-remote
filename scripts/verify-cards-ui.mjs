@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import vm from "node:vm";
-import { buildCards, RELAY_PORT } from "file:///C:/Users/szm/Documents/deepseek-harness/default-workspace/dsh-web-remote/lib/cards.js";
+import { buildCards, RELAY_PORT } from "../lib/cards.js";
 
 const cards = buildCards({ stateDir: "C:/tmp/none", lanIp: () => "192.168.76.75", lanPort: 41794, key: "k", lanListening: true,
   tailscale: { loggedIn: true, hostname: "desktop-x.ts.net", funnelOn: true }, worker: { domain: "dsh.workers.dev" },
@@ -21,7 +21,7 @@ const ctx = {
   console, setInterval: () => 0, clearInterval: () => {}, setTimeout: () => 0,
 };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync("C:/Users/szm/Documents/deepseek-harness/default-workspace/dsh-web-remote/client/index.js", "utf8"), ctx);
+vm.runInContext(fs.readFileSync(new URL("../client/index.js", import.meta.url), "utf8"), ctx);
 let Section = null;
 ctx.def.factory(ctx.require, {}, {}).apply({ require: ctx.require, slots: { inject: (n, cb) => cb(), register: (o, fn) => { Section = fn } } });
 const tree = Section();

@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { buildCards, RELAY_PORT } from "file:///C:/Users/szm/Documents/deepseek-harness/default-workspace/dsh-web-remote/lib/cards.js";
+import { buildCards, RELAY_PORT } from "../lib/cards.js";
 
 const cards = buildCards({ stateDir: "D:/dsh-home/dsh-web-remote", lanIp: () => "192.168.76.75", lanPort: 41794,
   key: "E7_NLvpZwVJnzFsCqAna2Te6nRsyklYH", lanListening: true,
@@ -45,5 +45,5 @@ const html = `<!doctype html><meta charset="utf-8"><title>web remote 面板预�
 <div style="max-width:720px;margin:0 auto"><h3>web remote</h3>
 <div class="sub">手机打开任意一条可用链接即可进入 DSH。每张卡只有一个按钮：没配置就点它配置，配好会变成「可用」。</div>
 ${body}</div>`;
-fs.writeFileSync("C:/Users/szm/Documents/deepseek-harness/default-workspace/dsh-web-remote/preview.html", html);
+fs.writeFileSync("../preview.html", html);
 console.log("preview.html 已生成", html.length, "bytes");

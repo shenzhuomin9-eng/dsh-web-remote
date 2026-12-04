@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { buildCards } from "file:///C:/Users/szm/Documents/deepseek-harness/default-workspace/dsh-web-remote/lib/cards.js";
+import { buildCards } from "../lib/cards.js";
 
 // 只验证"凭据来源"的解析逻辑：模拟一份 wrangler 配置
 const STATE = "C:/tmp/cred-test";

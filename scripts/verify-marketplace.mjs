@@ -1,11 +1,12 @@
 // 校验能否提交到 awesome-dsh-plugin：把 contributing.md 的自动检查在本地先跑一遍
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const CATEGORIES = ["model","identity","session","memory","tools","wsl","browser","vision","voice","docs","skill","workflow","git","notify","dev","security","remote","market","fun"];
 const OWNER = process.env.GH_OWNER || "shenzhuomin9-eng";
 const REPO = process.env.GH_REPO || "dsh-web-remote";
-const ROOT = "C:/Users/szm/Documents/deepseek-harness/default-workspace/dsh-web-remote";
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 let pass = 0, fail = 0;
 const chk = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? "ok   " : "FAIL ") + n + (x ? "  [" + x + "]" : "")) };
