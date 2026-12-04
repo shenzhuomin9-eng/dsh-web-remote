@@ -1,0 +1,25 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node --check lib/index.js && node --check lib/gateway.js && node --check lib/cards.js && node --check client/index.js
+      - run: node scripts/verify-contract.mjs
+      - run: node scripts/verify-package.mjs
+      - run: node scripts/verify-cards.mjs
+      - run: node scripts/verify-cards-ui.mjs
+      - run: node scripts/verify-cards-click.mjs
+      - run: node scripts/verify-cf.mjs
+      - run: node scripts/verify-cred.mjs
+      - run: node scripts/verify-marketplace.mjs

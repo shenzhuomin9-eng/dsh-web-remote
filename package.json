@@ -1,0 +1,61 @@
+{
+  "name": "dsh-web-remote",
+  "version": "0.5.0",
+  "description": "DSH 插件：手机/平板访问自己的 DSH。lan / tailnet-direct / tailnet-funnel / cloudflare / frp 多线路编排，一条 /go 入口并行探测自动跳最快线路，跨 origin 用 90 s 一次性 HMAC 令牌交接登录态。",
+  "license": "MIT",
+  "author": "DSH Access Console contributors",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client",
+    "cordis.patch.yml",
+    "docs",
+    "scripts",
+    "test",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "remote-access",
+    "tailscale",
+    "cloudflared",
+    "frp",
+    "mobile"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "private": true,
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "dsh-client-ui-slots",
+        "dsh-client-ui-settings"
+      ]
+    }
+  },
+  "scripts": {
+    "check": "node --check lib/index.js && node --check lib/install.js && node --check lib/deploy.js && node --check client/index.js && node --check scripts/watchdog.mjs && node --check scripts/verify-package.mjs",
+    "verify": "node scripts/verify-package.mjs && node scripts/verify-contract.mjs",
+    "test": "node test/host-selftest.mjs && node test/auth-selftest.mjs && node test/entries-selftest.mjs && node test/qr-selftest.mjs && node test/deploy-selftest.mjs",
+    "watchdog": "node scripts/watchdog.mjs",
+    "serve": "node lib/index.js --serve",
+    "supervise": "node lib/index.js --supervise",
+    "status": "node lib/index.js --status"
+  },
+  "dependencies": {}
+}

@@ -1,0 +1,45 @@
+# dsh-access-console
+node_modules/
+
+# 运行期私密状态（钥匙/签名字节/单实例锁/state.json）
+secret.json
+state.json
+*.lock
+
+# 通道运行期状态（绝不入库）
+access-key.txt
+cf-token.txt
+worker-domain.txt
+primary.txt
+ts-hostname.txt
+frp.json
+
+# 日志与崩溃产物
+*.log
+logs/
+crash-*.json
+
+# 本地备份 / 历史快照（不入库）
+.rename-backup/
+.t14-backup/
+*.bak
+preview.html
+restart-dsh.cmd
+
+# 打包与本地验证
+dist/
+*.tgz
+coverage/
+.nyc_output/
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.tmp
+
+# Windows 计划任务、launchd、systemd 生成物（请用 scripts/watchdog.mjs --write 按需生成）
+dsh-access-console.plist
+dsh-access-console.service

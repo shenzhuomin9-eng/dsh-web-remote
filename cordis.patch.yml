@@ -1,0 +1,103 @@
+# dsh-web-remote bundle patch — one host+client plugin row.
+# The loader requires a top-level YAML array of loader patch operations
+# (same shape as dsh-agy-link / dsh-web-mobile). The browser half is declared
+# through package.json dsh.client; this row carries the host config.
+- insert:
+    - id: dsh-web-remote
+      name: 'dsh-web-remote'
+      config:
+        plugin:
+          logLevel: info
+          singleInstance: true
+        gateway:
+          host: 127.0.0.1
+          port: 41790
+        dsh:
+          host: 127.0.0.1
+          port: null
+          probePath: /
+          probeTimeoutMs: 800
+          refreshMs: 30000
+        access:
+          key: auto
+          public: true
+          cookieName: dsh_access
+          cookieMaxAgeMs: 315360000000
+          secureCookie: auto
+          keyPage: true
+          failLimit: 10
+          failWindowMs: 60000
+          lockoutMs: 300000
+          handoff:
+            enabled: true
+            ttlMs: 90000
+            alg: sha256
+        routes:
+          lan:
+            enabled: true
+            host: 0.0.0.0
+            port: 41794
+          tailnet-direct:
+            enabled: false
+            bin: tailscale
+            servePort: 8443
+            targetHost: 127.0.0.1
+          tailnet-funnel:
+            enabled: false
+            bin: tailscale
+            funnelPort: 10000
+            targetHost: 127.0.0.1
+          cloudflare:
+            enabled: false
+            bin: cloudflared
+            protocol: quic
+            addressRefreshMs: 5000
+          relay:
+            enabled: true
+            host: 127.0.0.1
+            port: 41901
+          worker:
+            enabled: false
+            accountId: ""
+            scriptName: dsh-relay
+          frp:
+            enabled: false
+            bin: frpc
+            server: ''
+            token: ''
+            remotePort: 0
+        cache:
+          immutableMaxAgeMs: 315360000000
+          pollTtlMs: 3000
+          maxEntryBytes: 2097152
+          maxEntries: 40
+          skipBodyOver: 524288
+          rules:
+            - id: settings
+              method: POST
+              path: /api/settings/describe
+              freshMs: 30000
+              staleMs: 120000
+            - id: teams
+              method: GET
+              path: /plugins/dsh-agent-teams/state
+              freshMs: 15000
+              staleMs: 60000
+        compress:
+          httpThresholdBytes: 1024
+          wsThresholdBytes: 64
+          minGainRatio: 0.9
+          contextTakeover: false
+        watchdog:
+          enabled: true
+          intervalMs: 5000
+          backoffMs:
+            - 5000
+            - 10000
+            - 30000
+            - 60000
+          maxRestarts: 0
+          crashWindowMs: 600000
+        stats:
+          intervalMs: 60000
+          includeRouteBytes: true

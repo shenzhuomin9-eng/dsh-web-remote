@@ -1,0 +1,12 @@
+const fs=require("node:fs");
+const b="C:/Users/szm/Documents/deepseek-harness/default-workspace/dsh-web-remote/lib/bootstrap.js";
+let s=fs.readFileSync(b,"utf8");
+s=s.replace("export function bootstrapState({ stateDir, port }) {", "export function bootstrapState({ stateDir, port, funnelPort }) {");
+s=s.replace("const link = linkFor(ts, port)", "const link = linkFor(ts, funnelPort || 10000)");
+fs.writeFileSync(b,s);
+console.log("LINK_PORT_FIXED");
+const g="C:/Users/szm/Documents/deepseek-harness/default-workspace/dsh-web-remote/lib/gateway.js";
+let t=fs.readFileSync(g,"utf8");
+t=t.replace("return bootstrapState({ stateDir: stateDir, port: gwPort })","return bootstrapState({ stateDir: stateDir, port: gwPort, funnelPort: 10000 })");
+fs.writeFileSync(g,t);
+console.log("GATEWAY_PASSES_FUNNEL_PORT");

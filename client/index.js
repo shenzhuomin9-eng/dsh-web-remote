@@ -1,0 +1,232 @@
+// dsh-web-remote / client/index.js —— 5 张连接方式卡片
+window.__ModuleLoader__.load({
+  id: 'dsh-web-remote',
+  factory: (require) => {
+  const React = require('react')
+  const h = React.createElement
+
+  const CSS = '.wrq{border:1px solid #4b5563;border-radius:999px;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;opacity:.7;cursor:help;position:relative;margin-left:6px}.wrq:hover{opacity:1;border-color:#60a5fa}.wrq>span{display:none;position:absolute;right:-8px;top:22px;width:260px;padding:10px 12px;background:#1b1b20;color:#e5e7eb;border:1px solid #3a3a42;border-radius:10px;font-size:12px;line-height:1.55;z-index:9999;box-shadow:0 10px 30px rgba(0,0,0,.5);white-space:normal;text-align:left;font-weight:400}.wrq:hover>span,.wrq.open>span{display:block}'
+
+  const S = {
+    wrap: { padding: '16px', fontSize: 13, lineHeight: '20px' },
+    title: { fontWeight: 700, fontSize: 15, marginBottom: 2 },
+    sub: { opacity: .55, fontSize: 12, marginBottom: 14 },
+    card: { border: '1px solid rgba(127,127,127,.35)', borderRadius: 12, padding: '12px 14px', marginBottom: 10 },
+    head: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 },
+    num: { width: 20, height: 20, borderRadius: 6, border: '1px solid rgba(127,127,127,.45)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, opacity: .85, color: 'inherit' },
+    name: { fontWeight: 600, fontSize: 13.5 },
+    pill: (on) => ({ marginLeft: 'auto', fontSize: 11, padding: '1px 8px', borderRadius: 999, border: '1px solid ' + (on ? '#2f9e63' : 'rgba(127,127,127,.5)'), color: on ? '#1a9c5b' : 'inherit', opacity: on ? 1 : .6 }),
+    linkRow: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 },
+    mono: { flex: 1, fontFamily: 'ui-monospace,Menlo,monospace', fontSize: 12, padding: '7px 9px', border: '1px solid rgba(127,127,127,.4)', borderRadius: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'inherit' },
+    btn: { background: '#3b82f6', color: '#fff', border: 0, borderRadius: 8, padding: '6px 12px', fontSize: 12.5, cursor: 'pointer' },
+    btnSm: { background: '#3b82f6', color: '#fff', border: 0, borderRadius: 8, padding: '4px 10px', fontSize: 12, cursor: 'pointer', marginLeft: 'auto' },
+    btnBusy: { background: '#3b82f6', color: '#fff', border: 0, borderRadius: 8, padding: '4px 10px', fontSize: 12, opacity: .6, cursor: 'default', marginLeft: 'auto' },
+    btnDone: { background: 'rgba(47,158,99,.14)', color: '#1a9c5b', border: '1px solid #2f9e63', borderRadius: 8, padding: '4px 10px', fontSize: 12, cursor: 'default', marginLeft: 'auto' },
+    btnGhost: { background: 'transparent', color: 'inherit', border: '1px solid rgba(127,127,127,.45)', borderRadius: 8, padding: '5px 10px', fontSize: 12, cursor: 'pointer', opacity: .85 },
+    field: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 },
+    input: { flex: 1, background: 'transparent', color: 'inherit', border: '1px solid rgba(127,127,127,.4)', borderRadius: 7, padding: '5px 8px', fontSize: 12 },
+    hint: { opacity: .55, fontSize: 11.5, marginTop: 6 },
+    err: { color: '#f87171', fontSize: 12, marginTop: 6 },
+  }
+
+  function call(path, method, body) {
+    // 只认 http(s)；把上次成功的基址排在最前，避免每次都先撞死端口（一次能省 2 秒）
+    var savedBase = ''
+    try { savedBase = localStorage.getItem('wr_base') || '' } catch (e) {}
+    const bases = [savedBase, 'http://127.0.0.1:41790', 'http://127.0.0.1:41791'].filter(Boolean)
+    if (typeof location !== 'undefined' && /^https?:/.test(location.origin || '')) bases.push(location.origin)
+    const seen = {}
+    const list = bases.filter((b) => (seen[b] ? false : (seen[b] = 1)))
+    let last = null
+    const at = (i) => {
+      if (i >= list.length) return Promise.reject(last || new Error('网关都连不上'))
+      const init = { method: method || 'GET', headers: { 'x-dsh-panel': '1' }, cache: 'no-store' }
+      // 每个基址最多等 1.2 秒：死端口不再拖住首屏
+      if (typeof AbortController !== 'undefined') {
+        init.signal = (function () { var ctl = new AbortController(); setTimeout(function () { try { ctl.abort() } catch (e) {} }, 1200); return ctl.signal })()
+      }
+      if (body) { init.headers['content-type'] = 'application/json'; init.body = JSON.stringify(body) }
+      return fetch(list[i] + path, init)
+        .then(function (r) {
+          return r.text().then(function (t) {
+            var body = null
+            try { body = JSON.parse(t) } catch (e2) {}
+            // 4xx 但带结构化 body（code/message）时按数据返回，让"待办"提示能显示出来
+            if (!r.ok && !(body && body.code)) throw new Error('HTTP ' + r.status)
+            if (!body) throw new Error('HTTP ' + r.status)
+            try { localStorage.setItem('wr_base', list[i]) } catch (e3) {}
+            return body
+          })
+        })
+        .catch((e) => {
+          // 只记第一个（通常就是真正的网关），避免最后报出自定义协议的 404 误导
+          if (!last) last = new Error(list[i] + ' → ' + (e && e.message ? e.message : e))
+          return at(i + 1)
+        })
+    }
+    return at(0)
+  }
+
+  function Section() {
+    const [s, setS] = React.useState({ loading: true, cards: [], err: '', copying: '', open: '', fields: {}, folding: {}, msgs: {}, needAccount: {}, lat: {} })
+    React.useEffect(() => {
+      call('/api/access/cards').then((d) => {
+        setS((p) => Object.assign({}, p, { loading: false, cards: d.cards || [] }))
+        ;(d.cards || []).forEach((c) => measure(c))
+      }).catch((e) => setS((p) => Object.assign({}, p, { loading: false, err: e.message })))
+    }, [])
+
+    // 每张卡探测一次延迟，给个"12ms / 超时"的小徽标
+    const measure = (card) => {
+      if (!card.link || !/^https?:/.test(card.link)) return
+      const base = card.link.replace(/\/[^/]*$/, '').replace(/\/$/, '')
+      const url = base + '/__probe'
+      const t0 = Date.now()
+      const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null
+      const timer = ctl ? setTimeout(() => { try { ctl.abort() } catch (e) {} }, 4000) : 0
+      fetch(url, { mode: 'no-cors', cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+        .then(() => {
+          if (timer) clearTimeout(timer)
+          setS((p) => Object.assign({}, p, { lat: Object.assign({}, p.lat, { [card.id]: Date.now() - t0 }) }))
+        })
+        .catch(() => {
+          if (timer) clearTimeout(timer)
+          setS((p) => Object.assign({}, p, { lat: Object.assign({}, p.lat, { [card.id]: -1 }) }))
+        })
+    }
+    const copy = (text) => {
+      try { navigator.clipboard.writeText(text) } catch (e) {}
+      setS((p) => Object.assign({}, p, { copying: text }))
+      setTimeout(() => setS((p) => Object.assign({}, p, { copying: '' })), 1200)
+    }
+    const setField = (id, key, v) => setS((p) => Object.assign({}, p, { fields: Object.assign({}, p.fields, { [id]: Object.assign({}, p.fields[id] || {}, { [key]: v }) }) }))
+    const next = (card) => {
+      if (card.action && card.action.terminal) return
+      // 有输入项的卡片：第一次点只展开表单，不直接提交
+      if ((card.fields || []).length && !(s.folding || {})[card.id]) {
+        setS((p) => Object.assign({}, p, {
+          folding: Object.assign({}, p.folding, { [card.id]: true }),
+          msgs: Object.assign({}, p.msgs, { [card.id]: '· 粘贴 Token 后点下面按钮' }),
+        }))
+        return
+      }
+      // 主按钮永远是"把这个通道打通"；下载只是 FRP 这类真的需要文件的次要入口
+      doPost(card)
+    }
+    const doPost = (card) => {
+      setS((p) => Object.assign({}, p, { busy: card.id, msgs: Object.assign({}, p.msgs, { [card.id]: '正在执行：' + card.action.label + ' …' }) }))
+      call('/api/access/card/' + card.id + '/next', 'POST', { fields: s.fields[card.id] || {} })
+        .then((r) => {
+          const text = r.message || (r.ok ? '已完成' : (r.code || '失败'))
+          const isTodo = r.code === 'NEED_LOGIN' || r.code === 'NEED_CONFIG' || r.code === 'NEED_ACCOUNT' || r.code === 'NEED_RESTART'
+          if (r.code === 'NEED_ACCOUNT') setS((p) => Object.assign({}, p, { needAccount: Object.assign({}, p.needAccount, { [card.id]: true }), folding: Object.assign({}, p.folding, { [card.id]: true }) }))
+          setS((p) => Object.assign({}, p, { msgs: Object.assign({}, p.msgs, { [card.id]: (r.ok ? '✓ ' : '· ') + text }), err: (r.ok || isTodo) ? '' : text }))
+          if (r.loginUrl) { try { window.open(r.loginUrl, '_blank') } catch (e) {} }
+          return call('/api/access/cards')
+        })
+        .then((d) => setS((p) => Object.assign({}, p, { cards: d.cards || [], busy: '' })))
+        .catch((e) => setS((p) => Object.assign({}, p, { busy: '', msgs: Object.assign({}, p.msgs, { [card.id]: '✗ ' + e.message }) })))
+    }
+
+    const kids = [h('style', { key: 'css' }, CSS)]
+    kids.push(h('div', { key: 't', style: S.title }, 'web remote'))
+    kids.push(h('div', { key: 's', style: S.sub }, '复制链接后在手机浏览器打开，可「添加到主屏幕」。四条通道并列，用哪条你自己挑；标题旁的毫秒数是实测延迟。'))
+    if (s.loading) kids.push(h('div', { key: 'l', style: S.hint }, '读取中…'))
+
+    s.cards.forEach((c) => {
+      // 旧网关返回的卡片可能还没有 action 字段：降级成不可点，避免整页报错
+      if (!c.action) c = Object.assign({}, c, { action: { label: '需更新插件', op: '', terminal: true }, fields: c.fields || [], snippet: c.snippet || '' })
+      const on = c.state === 'ready' || c.state === 'running'
+      const head = h('div', { key: 'h', style: S.head },
+        h('span', { style: S.num }, String(c.order)),
+        h('span', { style: S.name }, c.title),
+        c.badge ? h('span', { style: { fontSize: 10.5, padding: '1px 6px', borderRadius: 999, background: 'rgba(47,158,99,.14)', color: '#1a9c5b', border: '1px solid rgba(47,158,99,.5)' } }, c.badge) : null,
+        (function () {
+          const ms = (s.lat || {})[c.id]
+          if (ms === undefined) return null
+          const text = ms < 0 ? '超时' : ms + 'ms'
+          const color = ms < 0 ? '#e05252' : (ms < 50 ? '#1a9c5b' : (ms < 200 ? '#b8860b' : '#e05252'))
+          return h('span', { style: { fontSize: 11, marginLeft: 2, color: color } }, text)
+        })(),
+        h('button', {
+          'data-wr': 'action',
+          style: c.action.terminal ? S.btnDone : (s.busy === c.id ? S.btnBusy : S.btnSm),
+          disabled: c.action.terminal || s.busy === c.id,
+          onClick: () => next(c),
+        }, s.busy === c.id ? '执行中…' : c.action.label),
+        h('span', {
+          className: 'wrq' + (s.open === c.id ? ' open' : ''),
+          onClick: (e) => { e.stopPropagation(); setS((p) => Object.assign({}, p, { open: p.open === c.id ? '' : c.id })) },
+        }, '?', h('span', {}, c.desc)),
+      )
+      const linkRow = h('div', { key: 'l', style: S.linkRow },
+        h('div', { style: S.mono }, c.link || ('— ' + (c.reason || '暂无地址'))),
+        c.link ? h('button', {
+          style: S.btnGhost,
+          title: '复制后可在手机浏览器打开，并「添加到主屏幕」',
+          onClick: () => copy(c.link),
+        }, s.copying === c.link ? '✓ 已复制' : '复制') : null,
+      )
+      const collapsed = c.action.terminal
+      const showFields = !collapsed && (c.fields || []).length > 0 && Boolean((s.folding || {})[c.id])
+      // Account ID 平时不显示；只有 Cloudflare 明确说读不到账号时才冒出来
+      const visibleFields = (c.fields || []).filter((f) => f.key !== 'accountId' || (s.needAccount || {})[c.id])
+      const fields = visibleFields.map((f) => h('div', { key: f.key, style: S.field },
+        h('span', { style: { width: 96, opacity: .7, fontSize: 12 } }, f.label),
+        h('input', {
+          style: S.input, placeholder: f.placeholder || '', type: f.secret ? 'password' : 'text',
+          value: (s.fields[c.id] || {})[f.key] || '',
+          onChange: (e) => setField(c.id, f.key, e.target.value),
+        }),
+      ))
+      const snippet = c.snippet ? h('div', { style: Object.assign({}, S.mono, { marginBottom: 8, whiteSpace: 'pre-wrap', fontFamily: 'ui-monospace,Menlo,monospace' }) }, c.snippet) : null
+      // 中转卡：穿透工具小标签，点开看步骤 / 复制给 agent 的提示词
+      const chips = (c.tools || []).length ? h('div', { key: 'chips', style: { display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 } },
+        ...(c.tools || []).map((t) => h('button', {
+          key: t.id,
+          style: Object.assign({}, S.btnGhost, { fontSize: 11.5, padding: '3px 9px' }, (s.tool || {})[c.id] === t.id ? { borderColor: '#3b82f6', color: '#3b82f6' } : {}),
+          onClick: () => setS((p) => Object.assign({}, p, { tool: Object.assign({}, p.tool, { [c.id]: (p.tool || {})[c.id] === t.id ? '' : t.id }) })),
+        }, t.name + (t.note ? ' · ' + t.note : ''))),
+      ) : null
+      const openTool = (c.tools || []).find((t) => t.id === (s.tool || {})[c.id])
+      const toolBox = openTool ? h('div', { key: 'tool', style: { border: '1px dashed rgba(127,127,127,.45)', borderRadius: 10, padding: '8px 10px', marginBottom: 8 } },
+        ...openTool.steps.map((st, i) => h('div', { key: 'st' + i, style: { fontSize: 12, opacity: .8, marginBottom: 3 } }, (i + 1) + '. ' + st)),
+        h('div', { key: 'act', style: { display: 'flex', gap: 8, marginTop: 6 } },
+          h('button', { style: S.btnGhost, onClick: () => { try { window.open(openTool.docs, '_blank') } catch (e) {} } }, '打开文档'),
+          h('button', { style: S.btnGhost, onClick: () => copy(openTool.prompt) }, s.copying === openTool.prompt ? '✓ 已复制' : '复制提示词'),
+          h('span', { style: { fontSize: 11, opacity: .55 } }, '粘到 DSH 新会话里，让 agent 帮你配'),
+        ),
+      ) : null
+      const line = (s.msgs || {})[c.id]
+      // 可用之后折叠：只留标题 + 链接 + 复制，不再显示输入框/片段/说明
+      kids.push(h('div', { key: c.id, style: S.card }, head, linkRow, chips, toolBox,
+        collapsed ? null : snippet,
+        showFields ? h('div', { key: 'f' },
+          ...(c.guide || []).map((g, i) => h('div', { key: 'g' + i, style: { fontSize: 12, opacity: .6, marginBottom: 6 } }, g)),
+          c.loginUrl ? h('div', { key: 'lg', style: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 } },
+            h('button', { style: S.btnGhost, onClick: () => { try { window.open(c.loginUrl, '_blank') } catch (e) {} } }, '打开 Cloudflare 创建页'),
+            h('button', { style: S.btnGhost, onClick: () => copy(c.loginUrl) }, s.copying === c.loginUrl ? '✓ 已复制' : '复制链接'),
+            h('span', { style: { fontSize: 11, opacity: .55 } }, '没弹出就用复制的链接'),
+          ) : null,
+          ...fields,
+          h('button', { style: S.btn, onClick: () => doPost(c) }, '开始部署'),
+        ) : null,
+        (line && !c.action.terminal) ? h('div', { style: { fontSize: 12, marginTop: 4, color: /^✗/.test(line) ? '#e05252' : 'inherit', opacity: /^✓|^·/.test(line) ? .85 : 1 } }, line) : null,
+        (c.note && !c.action.terminal) ? h('div', { style: S.hint }, c.note) : null))
+    })
+    if (s.msg) kids.push(h('div', { key: 'm', style: S.hint }, s.msg))
+    if (s.err) kids.push(h('div', { key: 'e', style: S.err }, s.err))
+    return h('div', { style: S.wrap }, ...kids)
+  }
+
+  const apply = (ctx) => {
+    ctx.slots.inject('settings.section', () => ctx.slots.register({
+      name: 'settings.section',
+      id: 'dsh-web-remote-settings',
+      order: 23,
+      label: () => '🌐 远程访问',
+    }, Section))
+  }
+  return { name: 'dsh-web-remote', inject: ['slots'], apply }
+  },
+})

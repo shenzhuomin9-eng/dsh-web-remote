@@ -1,0 +1,11 @@
+import { createAccessConsole } from "file:///C:/Users/szm/Documents/deepseek-harness/default-workspace/dsh-web-remote/lib/index.js";
+const inst = createAccessConsole({ plugin: { logLevel: "error", singleInstance: false }, gateway: { host: "127.0.0.1", port: 41805 }, access: { key: "k-1234567890abcdef1234567890abcdef" } });
+await inst.start(); await inst.ready;
+const B = "http://127.0.0.1:41805";
+const boot = await (await fetch(B + "/api/access/bootstrap")).json();
+console.log("bootstrap:", JSON.stringify({ ok: boot.ok, ready: boot.ready, link: boot.link, ts: boot.tailscale && { installed: boot.tailscale.installed, loggedIn: boot.tailscale.loggedIn, hostname: boot.tailscale.hostname, funnelOn: boot.tailscale.funnelOn }, steps: (boot.steps||[]).map(s=>s.id+":"+(s.ready?"ready":"-" )) }));
+const login = await (await fetch(B + "/api/access/bootstrap/ts-login", { method: "POST" })).json();
+console.log("ts-login:", JSON.stringify(login));
+const root = await fetch(B + "/", { redirect: "manual" });
+console.log("root:", root.status, root.headers.get("location") || "");
+await inst.stop(); process.exit(0);
