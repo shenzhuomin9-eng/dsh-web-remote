@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const CATEGORIES = ["model","identity","session","memory","tools","wsl","browser","vision","voice","docs","skill","workflow","git","notify","dev","security","remote","market","fun"];
-const OWNER = process.env.GH_OWNER || "<owner>";
+const OWNER = process.env.GH_OWNER || "shenzhuomin9-eng";
 const REPO = process.env.GH_REPO || "dsh-web-remote";
 const ROOT = "C:/Users/szm/Documents/deepseek-harness/default-workspace/dsh-web-remote";
 

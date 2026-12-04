@@ -51,7 +51,7 @@ dsh plugin add dsh-web-remote
 或从源码：
 
 ```bash
-git clone https://github.com/<owner>/dsh-web-remote
+git clone https://github.com/shenzhuomin9-eng/dsh-web-remote
 cd dsh-web-remote
 dsh plugin add .
 ```
