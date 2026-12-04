@@ -6,6 +6,9 @@ secret.json
 state.json
 *.lock
 
+# 本地凭据（放在项目里方便取用，但绝不入库）
+.secrets/
+
 # 通道运行期状态（绝不入库）
 access-key.txt
 cf-token.txt

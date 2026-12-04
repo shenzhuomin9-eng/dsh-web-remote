@@ -213,3 +213,5 @@ icon: https://raw.githubusercontent.com/<owner>/dsh-web-remote/main/assets/icon-
 - [ ] `assets/icon-180.png` 位图存在
 - [ ] `npm pack` 产物挂 Release
 - [ ] 市场 PR：`data/plugins/<owner>__dsh-web-remote.yml`，category `remote`
+
+> 本文已合并进 [REQUIREMENTS.md](REQUIREMENTS.md)（v2.0 唯一权威版本）。
