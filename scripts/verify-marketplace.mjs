@@ -22,7 +22,7 @@ const yml = [
   "name: " + OWNER + "/" + REPO,
   "category: remote",
   "description:",
-  "  en: Reach your own DeepSeek Harness from a phone or tablet with automatic LAN, Tailscale, Cloudflare and FRP routing.",
+  "  en: Reach your own DeepSeek Harness from a phone or tablet: four side-by-side channels (LAN, Tailscale, Cloudflare, FRP) with live latency, you pick the one to use.",
   "  zh: 用手机或平板访问自己的 DSH，局域网/Tailscale/Cloudflare/FRP 四条通道并列展示，延迟可见、自己挑。",
   "icon: https://raw.githubusercontent.com/" + OWNER + "/" + REPO + "/main/assets/icon-180.png",
 ].join("\n");
