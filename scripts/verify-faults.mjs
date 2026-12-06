@@ -549,7 +549,7 @@ try {
   // ===================== 3. 上游永不响应（独立网关） =====================
   await setMode('hang')
   const portHang = await pickPort(41809, 41814, used); used.add(portHang)
-  boxHang = startGateway(portHang, seedState(path.join(BASE, 'state-hang'), {}), { DSH_WEB_REMOTE_SYNC_MS: '600000' })
+  boxHang = startGateway(portHang, seedState(path.join(BASE, 'state-hang'), { 'primary.txt': 'https://hang-fixture.trycloudflare.com' }), { DSH_WEB_REMOTE_SYNC_MS: '600000' })
   await until(() => Boolean(boxHang.ready), 10000, 40)
   const t3 = Date.now()
   const r3 = await reqBounded('http://127.0.0.1:' + portHang + '/api/access/card/cf-fixed/next', { method: 'POST', headers: JSONH, body: JSON.stringify({ fields: { token: 'test-token-abc' } }) }, 8000)

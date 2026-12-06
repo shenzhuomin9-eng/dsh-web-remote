@@ -237,10 +237,12 @@ window.__ModuleLoader__.load({
       call('/api/access/card/' + card.id + '/next', 'POST', { fields: s.fields[card.id] || {} })
         .then((r) => {
           const text = r.message || (r.ok ? '已完成' : (r.code || '失败'))
-          const isTodo = r.code === 'NEED_LOGIN' || r.code === 'NEED_CONFIG' || r.code === 'NEED_ACCOUNT' || r.code === 'NEED_RESTART'
+          const isTodo = r.code === 'NEED_LOGIN' || r.code === 'NEED_CONFIG' || r.code === 'NEED_ACCOUNT' || r.code === 'NEED_RESTART' || r.code === 'TUNNEL_STARTING'
           if (r.code === 'NEED_ACCOUNT') setS((p) => Object.assign({}, p, { needAccount: Object.assign({}, p.needAccount, { [card.id]: true }), folding: Object.assign({}, p.folding, { [card.id]: true }) }))
           setS((p) => Object.assign({}, p, { msgs: Object.assign({}, p.msgs, { [card.id]: (r.ok ? '✓ ' : '· ') + text }), err: (r.ok || isTodo) ? '' : text }))
           if (r.loginUrl) { try { window.open(r.loginUrl, '_blank') } catch (e) {} }
+          // 临时隧道启动是后台任务：5s 后自动重取卡片，成功后按钮会变成「配置 Worker」。
+          if (r.code === 'TUNNEL_STARTING') setTimeout(() => { loadCards(0) }, 5000)
           return call('/api/access/cards')
         })
         .then((d) => {

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import { buildCards, RELAY_PORT } from "../lib/cards.js";
 const cards = buildCards({ stateDir: "C:/tmp/none", lanIp: () => "192.168.1.10", lanPort: 41794, key: "k", lanListening: true,
-  tailscale: { loggedIn: true, hostname: "h.ts.net", funnelOn: true }, worker: {}, relay: { port: RELAY_PORT, listening: false } });
+  tailscale: { installed: true, loggedIn: true, hostname: "h.ts.net", funnelOn: true }, worker: {}, tunnel: "https://abc.trycloudflare.com", relay: { port: RELAY_PORT, listening: false } });
 cards.forEach((c, i) => { if (c.order !== i + 1) throw new Error("order mismatch " + c.id) });
 const posts = [];
 const React = { createElement: (t, p, ...k) => ({ t, p: p || {}, k: k.flat().filter((x) => x != null) }),

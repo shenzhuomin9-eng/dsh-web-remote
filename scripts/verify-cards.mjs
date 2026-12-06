@@ -22,6 +22,21 @@ chk("无链接时必须给原因", cards.every((c) => c.link || c.reason), "ok")
 const fresh = buildCards({ stateDir: "C:/tmp/none", lanIp: () => "", tailscale: {}, relay: { listening: false } });
 chk("空环境不抛异常且仍有 4 张", fresh.length === 4, "ok");
 
+// ---- t49：Tailscale 未安装 / Cloudflare 无隧道时的卡片文案 ----
+const noTs = buildCards({ stateDir: "C:/tmp/none", lanIp: () => "", tailscale: { installed: false, loggedIn: false }, worker: {}, relay: { listening: false } }).find((c) => c.id === "tailscale");
+chk("Tailscale 未安装 → 按钮是「安装 Tailscale」且给出 winget 命令",
+  Boolean(noTs) && noTs.action.label === "安装 Tailscale" && /winget install --id Tailscale\.Tailscale/.test(String(noTs.note)) && /(还没)?安装/.test(String(noTs.reason)),
+  noTs && (noTs.action.label + " | " + noTs.reason + " | " + String(noTs.note).slice(0, 50)));
+const cfNoTunnel = buildCards({ stateDir: "C:/tmp/none", lanIp: () => "", tailscale: { installed: false }, worker: {}, cloudflare: { installed: false }, relay: { listening: false } }).find((c) => c.id === "cf-fixed");
+chk("Cloudflare 无隧道 → 按钮是「启动 Cloudflare 隧道」且给出 cloudflared 安装命令",
+  Boolean(cfNoTunnel) && cfNoTunnel.action.label === "启动 Cloudflare 隧道" &&
+  /winget install --id Cloudflare\.cloudflared/.test(String(cfNoTunnel.note)),
+  cfNoTunnel && (cfNoTunnel.action.label + " | " + String(cfNoTunnel.note).slice(0, 60)));
+const cfTunneled = buildCards({ stateDir: "C:/tmp/none", lanIp: () => "", tailscale: { installed: false }, tunnel: "https://abc.trycloudflare.com", worker: {}, relay: { listening: false } }).find((c) => c.id === "cf-fixed");
+chk("Cloudflare 有临时隧道 → 按钮「配置 Worker」+ 临时可用",
+  Boolean(cfTunneled) && cfTunneled.action.label === "配置 Worker" && cfTunneled.badge === "临时可用",
+  cfTunneled && (cfTunneled.action.label + " | " + cfTunneled.badge));
+
 // ---- t20/F1：FR-1.5 要求问号说明 ≤60 字（含标点）——四卡全量硬断言，超一个字就 FAIL ----
 const descLens = cards.map((c) => [c.id, Array.from(String(c.desc || "")).length]);
 chk("四张卡 desc 全部 ≤60 字（FR-1.5）", descLens.every(([, n]) => n <= 60), descLens.map(([id, n]) => id + "=" + n).join(" "));

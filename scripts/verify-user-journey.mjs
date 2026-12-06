@@ -250,11 +250,12 @@ try {
   chk('每张卡都带完整 action（label/op/terminal）',
     (cards0.cards || []).every((c) => c.action && c.action.label && c.action.op && typeof c.action.terminal === 'boolean'),
     (cards0.cards || []).map((c) => c.id + ':' + c.action.label).join(' | '))
-  const configWorker = (cards0.cards || []).filter((c) => c.action.label === '配置 Worker').map((c) => c.id)
-  chk('只有 cf-fixed 的按钮是「配置 Worker」', configWorker.length === 1 && configWorker[0] === 'cf-fixed',
-    '配置 Worker 出现在: ' + (configWorker.join(',') || '（无）'))
-  chk('其余卡不是「配置 Worker」而是各自的启用/登录动作',
-    (cards0.cards || []).filter((c) => c.id !== 'cf-fixed').every((c) => c.action.label !== '配置 Worker' && c.action.label.length > 1),
+  const startTunnel = (cards0.cards || []).filter((c) => c.action.label === '启动 Cloudflare 隧道').map((c) => c.id)
+  chk('只有 cf-fixed 的按钮是「启动 Cloudflare 隧道」（没有隧道时先起隧道）',
+    startTunnel.length === 1 && startTunnel[0] === 'cf-fixed',
+    '启动 Cloudflare 隧道 出现在: ' + (startTunnel.join(',') || '（无）'))
+  chk('其余卡不是隧道/Worker 动作，而是各自的启用/登录/安装动作',
+    (cards0.cards || []).filter((c) => c.id !== 'cf-fixed').every((c) => ['配置 Worker', '启动 Cloudflare 隧道'].indexOf(c.action.label) < 0 && c.action.label.length > 1),
     (cards0.cards || []).filter((c) => c.id !== 'cf-fixed').map((c) => c.id + '=' + c.action.label).join(', '))
   const cf0 = (cards0.cards || []).find((c) => c.id === 'cf-fixed')
   chk('cf-fixed 未配置时给出创建 Token 的引导链接', /dash\.cloudflare\.com/.test(String(cf0 && cf0.loginUrl)) &&
@@ -267,14 +268,17 @@ try {
     body: JSON.stringify({ fields: {} }),
   })
   const emptyJson = JSON.parse(empty.body || '{}')
-  chk('空字段提交 → NEED_LOGIN（不是 500/不是 Failed to fetch）',
-    empty.status === 200 && emptyJson.code === 'NEED_LOGIN' && emptyJson.ok === false,
+  chk('新装无 cloudflared：空提交 → NEED_CONFIG（先装依赖，不是 500/不是 Failed to fetch）',
+    empty.status === 200 && emptyJson.code === 'NEED_CONFIG' && emptyJson.ok === false &&
+    /cloudflared/.test(String(emptyJson.message || '')),
     'status=' + empty.status + ' code=' + emptyJson.code)
-  chk('提示里含「创建 Token」指引，链接含 dash.cloudflare.com',
-    /创建\s*Token/.test(String(emptyJson.message || '')) && /dash\.cloudflare\.com/.test(String(emptyJson.loginUrl || '')),
-    String(emptyJson.loginUrl || '').slice(0, 70))
+  chk('安装指引含 winget/cloudflared 命令',
+    /winget install --id Cloudflare\.cloudflared/.test(String(emptyJson.message || '')),
+    String(emptyJson.message || '').slice(0, 80))
 
-  // ---- 第二步：粘贴 token，一次部署 ----
+  // ---- 第二步：先准备一个隧道地址（模拟 cloudflared 已启动），再粘贴 token 一次部署 ----
+  const FIXTURE_TUNNEL = 'https://journey-fixture.trycloudflare.com'
+  fs.writeFileSync(path.join(STATE, 'primary.txt'), FIXTURE_TUNNEL)
   const deploy = await req('http://127.0.0.1:' + port + '/api/access/card/cf-fixed/next', {
     method: 'POST',
     headers: Object.assign({ 'content-type': 'application/json' }, H),
@@ -291,10 +295,7 @@ try {
   chk('调用链按 verify → accounts → kv → scripts → subdomain 顺序走完',
     idx.every((v) => v >= 0) && idx.every((v, i) => i === 0 || v > idx[i - 1]),
     order.map((k, i) => k.replace('/accounts/acc123', '') + '@' + idx[i]).join(' '))
-  // 陌生用户场景本来就没有隧道地址，所以「写 KV primary」这条路径在上面那轮永远走不到。
-  // 以前这里 skip 了事还 pass++（假绿）。改成补一个自洽夹具：写 primary.txt → 再部署一次 → 断言真写了。
-  const FIXTURE_TUNNEL = 'https://journey-fixture.trycloudflare.com'
-  fs.writeFileSync(path.join(STATE, 'primary.txt'), FIXTURE_TUNNEL)
+  // 上面已写 primary.txt 夹具；这里再部署一次，断言 primary 真被写进 KV。
   const putBefore = (await mockCalls()).calls.filter((c) => /^PUT /.test(c) && c.indexOf('/values/primary') >= 0).length
   const deploy2 = await req('http://127.0.0.1:' + port + '/api/access/card/cf-fixed/next', {
     method: 'POST',

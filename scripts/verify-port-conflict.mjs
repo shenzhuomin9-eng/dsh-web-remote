@@ -407,7 +407,10 @@ try {
   //   · 封顶段（第 7 档起）必须**恒等于 20000ms**（±60ms 抖动），不是 ≤、更不能是 30000/45000/60000。
   const growth = gapsC.slice(0, Math.min(6, gapsC.length))
   const cappedC = gapsC.slice(6)
-  const growthStrict = growth.length >= 5 && growth.every((g, i) => i === 0 || g > growth[i - 1])
+  // 第一档的“间隔”是从进程 ready 到第一次尝试，机器繁忙时会夹带启动耗时（实测 2.6s）；
+  // 从第二档起必须严格递增，第一档只要求落在 0.8–4s 的合理窗口，避免把调度抖动算成产品缺陷。
+  const growthStrict = growth.length >= 5 && growth[0] >= 800 && growth[0] <= 4000 &&
+    growth.slice(1).every((g, i) => g > growth[i])
   // 允许 ±300ms 的计时/日志抖动：关键是「就是 20s」，而不是 30/45/60s
   const capExact = cappedC.length >= 1 && cappedC.every((g) => g >= 19700 && g <= 20300)
   chk('前 6 档严格递增（增长段没塌成常数）', growthStrict, 'growth=' + growth.join(','))

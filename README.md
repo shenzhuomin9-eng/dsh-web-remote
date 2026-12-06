@@ -183,7 +183,7 @@ node scripts/verify-cards.mjs             # 只想单跑某一套就直接 node 
 串行跑完约 4~5 分钟，末尾一张总表：每套「断言 / 通过 / 失败 / 耗时 / 结果」+ `TOTAL suites=33 pass=33 fail=0`，任一失败整体 exit 1。
 **为什么串行**：几套同时跑会互抢私有端口与假 CF，出现「单跑全绿、并发红」的假红；`run-all` 里刻意是 for-await（注释写明不要改成 `Promise.all`）。
 
-> **别在这里记死数字**：套件数与断言总数会随改动变（0.6.1 这轮从 149→341→460→503 变过），**一律以 `node scripts/run-all.mjs` 末尾的总表为准**。当前一轮实测：**33 个套件（6 个 `test/*.mjs` + 27 个 `scripts/verify-*.mjs`）、503 条断言、全 PASS、exit 0**。
+> **别在这里记死数字**：套件数与断言总数会随改动变（0.6.2 这轮从 149→341→460→506 变过），**一律以 `node scripts/run-all.mjs` 末尾的总表为准**。当前一轮实测：**33 个套件（6 个 `test/*.mjs` + 27 个 `scripts/verify-*.mjs`）、506 条断言、全 PASS、exit 0**。
 
 客户级真机/浏览器验收（不进 `run-all`，从仓库运行，需要真实浏览器）：
 
@@ -199,7 +199,7 @@ node scripts/e2e-customer-setup.mjs --cleanup
 |---|---|---|
 | `scripts/verify-contract.mjs` | 21 | 宿主契约（路由、注入、缓存、Guard、三工具防回潮） |
 | `scripts/verify-package.mjs` | 9 | 打包产物（files/exports/依赖为零/Worker 源码在仓库内） |
-| `scripts/verify-cards.mjs` | 37 | 卡片模型（四卡、链接、描述 ≤60 字、端口单一来源） |
+| `scripts/verify-cards.mjs` | 40 | 卡片模型（四卡、链接、描述 ≤60 字、端口单一来源） |
 | `scripts/verify-cards-ui.mjs` | 23 | 面板渲染（`verify-panel-ui` 是它的兼容别名） |
 | `scripts/verify-cards-click.mjs` | 6 | 点击行为（第一次点只展开表单、不下载） |
 | `scripts/verify-cf.mjs` | 8 | Cloudflare 端到端（本地假 API，不联网） |

@@ -2,6 +2,31 @@
 
 本文件记录 dsh-web-remote 的可见变更。版本号与 package.json / PLUGIN_VERSION 同步。
 
+## 0.6.2 — 2026-12-06（Tailscale / Cloudflare 卡片可用性）
+
+### 修复
+- **Tailscale 未安装时文案/动作错误**：之前卡片写「登录 Tailscale」，点击还会打开一个泛泛的
+  `login.tailscale.com/start`。现在未安装 → 按钮「安装 Tailscale」+ winget 命令；
+  动作返回 `NEED_CONFIG` 安装指引，不会去跑不存在的 `tailscale up`。
+- **Tailscale 登录链接丢失**：`tailscale up` 等待登录时把 AuthURL 写到 stderr 并以非零退出，
+  旧代码 catch 成空串，只剩通用登录页；现在同时捕获 stdout/stderr，并回退读
+  `tailscale status --json` 的 `AuthURL`。`tailscaleState()` 也返回解析到的二进制路径。
+- **Cloudflare 新装无隧道时直接部署 Worker**：会得到一个永远 502 的固定域名。现在无隧道时
+  按钮是「启动 Cloudflare 隧道」：后台启动 quick tunnel（5–30s，返回 `TUNNEL_STARTING`），
+  成功后写 `primary.txt`，卡片变「临时可用」+「配置 Worker」；第二步才校验 token 并部署 Worker。
+- **Cloudflare 二进制路径**：路由启动时先查 `cloudflareState()` 的 vendor / `$DSH_HOME/bin`，
+  再退回 PATH；以前只查 PATH，面板自己下载到 vendor 的 cloudflared 找不到。
+- **CF Token 末尾空白**：`auth()` 对 token `.trim()`，避免把换行带进 HTTP header 触发
+  `CF 400 Invalid request headers`。
+- **stale CF 校验提示**：没有 `cf-token.txt` 时不再显示「上次校验失败…凭据已保留」，
+  清理/换机后不会被旧 `cf-verify.json` 误导。
+
+### 测试
+- `verify-cards` 新增 t49：Tailscale 未安装文案、CF 无隧道「启动」、有隧道「配置 Worker」。
+- `verify-user-journey` 更新为新两步流程；`verify-faults`/`verify-port-conflict` 的夹具与
+  计时容差同步修正。
+- `node scripts/run-all.mjs`：33 套件 / **506** 条断言（两轮全绿）。
+
 ## 0.6.1 — 2026-12-06（客户级 E2E 收口）
 
 ### 新增
@@ -41,7 +66,7 @@
   中文行拆成非法命令。内容不变（taskkill + 3s + start）。
 
 ### 测试
-- `node scripts/run-all.mjs`：33 套件 / **503** 条断言（最终两轮全绿）。
+- `node scripts/run-all.mjs`：33 套件 / **506** 条断言（最终两轮全绿）。
 - 客户级实测：固定域名打开、消息流式、FAQ 读文件、写 `answer.txt`/`ticket-001.md`、
   刷新恢复、390 宽、并发标签页、端口冲突横幅与 22s 内接管、面板 401 明示、真实状态 sha256 复原。
 
