@@ -1,8 +1,14 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { createAccessConsole } from "../lib/index.js";
+
+// 隔离：这个探针要起真网关；默认状态目录会读到本机已部署的 Cloudflare 标记并拉起隧道。
+const HOME = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-e2e-panel-"));
+process.env.DSH_HOME = HOME;
+process.env.DSH_WEB_REMOTE_STATE = path.join(HOME, "dsh-web-remote");
 
 const inst = createAccessConsole({ plugin: { logLevel: "error", singleInstance: false }, gateway: { host: "127.0.0.1", port: 41809 }, access: { key: "k-1234567890abcdef1234567890abcd" } });
 await inst.start(); await inst.ready;

@@ -2,6 +2,21 @@
 
 本文件记录 dsh-web-remote 的可见变更。版本号与 package.json / PLUGIN_VERSION 同步。
 
+## 0.6.4 — 2026-12-06（隧道子进程竞态与测试隔离）
+
+### 修复
+- **旧子进程的迟到 exit 清掉新子进程状态**：route 的 exit 处理现在只在
+  `state.child === child` 时清空地址，避免看门狗误判掉线再起一个，留下孤儿 cloudflared。
+- **外部 taskkill 后僵尸引用不触发重连**：`status()` 与 `start()` 增加 PID 存活检查
+  （`process.kill(pid, 0)`），进程已死但 exit 事件未到时先清引用再重启。
+- **测试进程误用真实状态目录**：`verify-jobs`、`verify-e2e-panel`、`verify-panel-trust`
+  现在把 `DSH_HOME` / `DSH_WEB_REMOTE_STATE` 指到临时目录。此前它们会读到真实安装的
+  `cf-quick.json`，自动拉起隧道并覆盖 `primary.txt`，导致全量测试跑完后线上固定域名 502。
+
+### 测试
+- `node scripts/run-all.mjs`：33 套件 / 508 条断言，全绿。
+- 全量跑之前/之后比对 `~/.dsh/dsh-web-remote/primary.txt` 不变（隔离验证）。
+
 ## 0.6.3 — 2026-12-06（固定域名隧道掉线自愈）
 
 ### 修复

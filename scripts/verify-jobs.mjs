@@ -1,5 +1,13 @@
+import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
+import path from "node:path";
 import { createAccessConsole } from "../lib/index.js";
+// 隔离：默认状态目录会读到本机已部署的 Cloudflare 标记，会自动拉起真实隧道；
+// cf-install 任务也会把 cloudflared 下载进真实状态目录。
+const HOME = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-jobs-"));
+process.env.DSH_HOME = HOME;
+process.env.DSH_WEB_REMOTE_STATE = path.join(HOME, "dsh-web-remote");
 const inst = createAccessConsole({ plugin: { logLevel: "error", singleInstance: false }, gateway: { host: "127.0.0.1", port: 41831 }, access: { key: "k-1234567890abcdef1234567890abcd" } });
 await inst.start(); await inst.ready;
 const H = { "x-dsh-panel": "1" };

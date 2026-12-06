@@ -3,6 +3,9 @@
 // 为了不让这个环境问题污染退出码：父进程只负责把子进程的探测结果转印出来，忽略子进程的退出状态；
 // 子进程照常做真实探测。结果解析失败才算失败。
 import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 if (process.env.WR_PROBE_CHILD !== '1') {
   const self = fileURLToPath(import.meta.url)
@@ -13,6 +16,10 @@ if (process.env.WR_PROBE_CHILD !== '1') {
   process.exit(0)
 }
 import { createAccessConsole } from "../lib/index.js";
+// 隔离：默认状态目录会读到本机已部署的 Cloudflare 标记，进而拉起真实 cloudflared。
+const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-panel-trust-'))
+process.env.DSH_HOME = HOME
+process.env.DSH_WEB_REMOTE_STATE = path.join(HOME, 'dsh-web-remote')
 const inst = createAccessConsole({
   plugin: { logLevel: "error", singleInstance: false },
   gateway: { host: "127.0.0.1", port: 41801 },

@@ -183,7 +183,7 @@ node scripts/verify-cards.mjs             # 只想单跑某一套就直接 node 
 串行跑完约 4~5 分钟，末尾一张总表：每套「断言 / 通过 / 失败 / 耗时 / 结果」+ `TOTAL suites=33 pass=33 fail=0`，任一失败整体 exit 1。
 **为什么串行**：几套同时跑会互抢私有端口与假 CF，出现「单跑全绿、并发红」的假红；`run-all` 里刻意是 for-await（注释写明不要改成 `Promise.all`）。
 
-> **别在这里记死数字**：套件数与断言总数会随改动变（0.6.3 这轮从 149→341→460→508 变过），**一律以 `node scripts/run-all.mjs` 末尾的总表为准**。当前一轮实测：**33 个套件（6 个 `test/*.mjs` + 27 个 `scripts/verify-*.mjs`）、508 条断言、全 PASS、exit 0**。
+> **别在这里记死数字**：套件数与断言总数会随改动变（0.6.4 这轮从 149→341→460→508 变过），**一律以 `node scripts/run-all.mjs` 末尾的总表为准**。当前一轮实测：**33 个套件（6 个 `test/*.mjs` + 27 个 `scripts/verify-*.mjs`）、508 条断言、全 PASS、exit 0**。
 
 客户级真机/浏览器验收（不进 `run-all`，从仓库运行，需要真实浏览器）：
 

@@ -10,7 +10,7 @@
 
 ## 0. 一句话结论
 
-- **统一入口 `node scripts/run-all.mjs` 实测：33 个套件（6 个 `test/*.mjs` + 27 个 `scripts/verify-*.mjs`）、508 条断言、`TOTAL suites=33 pass=33 fail=0`、exit 0、总耗时 262.4s / 268.8s（最终两轮）**。
+- **统一入口 `node scripts/run-all.mjs` 实测：33 个套件（6 个 `test/*.mjs` + 27 个 `scripts/verify-*.mjs`）、508 条断言、`TOTAL suites=33 pass=33 fail=0`、exit 0、总耗时 270.3s / 261.5s（最终两轮）**。
 - **6 个 `test/*.mjs` 全部 exit 0**（auth 13/13、deploy 18/18、entries 8/8、host 20/20、qr 7/7、live-smoke 10/10 离线自包含）；`--live` 连活宿主的用法见 §4。
 - 本轮把 **9 个已失效脚本正式退役** 到 `test/legacy/`（保留可追溯性 + README 逐条写明原因）。
 - 上一版报告里的「C 组 12 套失败」= **已修 3 套**（deploy/entries/lan-ip 等补面板头与 private 模式）+ **已退役 9 套** + **收口 1 套**（live-smoke 默认离线自包含，`--live` 才连活宿主）+ **移交 1 项**（verify-bootstrap 已由 core-eng 的 t18 接手并 9/9）。
