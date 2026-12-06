@@ -1,6 +1,6 @@
 {
   "name": "dsh-web-remote",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "DSH 插件：手机/平板访问自己的 DSH。局域网 / Tailscale / Cloudflare 固定域名 / 中转代理 四条通道并列摆出、每条带实测延迟、用哪条你自己决定；一条 /go 入口并行探测自动跳最快线路，跨 origin 用 90 s 一次性 HMAC 令牌交接登录态。",
   "license": "MIT",
   "author": "DSH Access Console contributors",

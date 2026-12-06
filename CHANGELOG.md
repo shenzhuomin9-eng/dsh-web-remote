@@ -2,7 +2,7 @@
 
 本文件记录 dsh-web-remote 的可见变更。版本号与 package.json / PLUGIN_VERSION 同步。
 
-## 未发布 — 2026-12-06（客户级 E2E 收口）
+## 0.6.1 — 2026-12-06（客户级 E2E 收口）
 
 ### 新增
 - `test/fixtures/customer/`：客户级 E2E 的“单纯素材”（hello.txt / faq.md / numbers.csv /
