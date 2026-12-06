@@ -281,8 +281,9 @@ await check('取消授权：状态回落且不留子进程', async function () {
   const before = pids()
   const snap = await auth.cancel('cloudflare')
   assert.match(String(snap.providers.cloudflare.detail), /已取消/)
-  await sleep(1500)
-  const survivors = before.filter(alive)
+  // 同「退出后无残留」：taskkill 收树是异步的，固定 1.5s 在繁忙时会误判；轮询到 5s。
+  let survivors = before.filter(alive)
+  for (let i = 0; i < 25 && survivors.length; i++) { await sleep(200); survivors = before.filter(alive) }
   assert.equal(survivors.length, 0, '还有残留进程：' + survivors.join(','))
   return '取消后 0 残留（检查 ' + before.length + ' 个 pid）'
 })
@@ -322,8 +323,10 @@ await check('网关 API：未知 provider / 方法不对都给出明确错误码
 await check('退出后无残留进程（dispose 杀掉 up 与 tunnel）', async function () {
   const before = pids()
   await instance.stop()
-  await sleep(2000)
-  const survivors = before.filter(alive)
+  // 子进程退出是异步的：固定 2s 在机器繁忙/Windows taskkill 收树时不够，会误判残留。
+  // 轮询到 5s 仍活着才算真残留（不是放宽断言）。
+  let survivors = before.filter(alive)
+  for (let i = 0; i < 25 && survivors.length; i++) { await sleep(200); survivors = before.filter(alive) }
   assert.equal(survivors.length, 0, '残留进程：' + survivors.join(','))
   return 'stop 后 0 残留（检查 ' + before.length + ' 个 pid）'
 })

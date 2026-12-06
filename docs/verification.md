@@ -10,7 +10,7 @@
 
 ## 0. 一句话结论
 
-- **统一入口 `node scripts/run-all.mjs` 实测：33 个套件（6 个 `test/*.mjs` + 27 个 `scripts/verify-*.mjs`）、500 条断言、`TOTAL suites=33 pass=33 fail=0`、exit 0、总耗时 338.0s / 336.7s（最终两轮）**。
+- **统一入口 `node scripts/run-all.mjs` 实测：33 个套件（6 个 `test/*.mjs` + 27 个 `scripts/verify-*.mjs`）、503 条断言、`TOTAL suites=33 pass=33 fail=0`、exit 0、总耗时 264.9s / 253.3s（最终两轮）**。
 - **6 个 `test/*.mjs` 全部 exit 0**（auth 13/13、deploy 18/18、entries 8/8、host 20/20、qr 7/7、live-smoke 10/10 离线自包含）；`--live` 连活宿主的用法见 §4。
 - 本轮把 **9 个已失效脚本正式退役** 到 `test/legacy/`（保留可追溯性 + README 逐条写明原因）。
 - 上一版报告里的「C 组 12 套失败」= **已修 3 套**（deploy/entries/lan-ip 等补面板头与 private 模式）+ **已退役 9 套** + **收口 1 套**（live-smoke 默认离线自包含，`--live` 才连活宿主）+ **移交 1 项**（verify-bootstrap 已由 core-eng 的 t18 接手并 9/9）。
@@ -28,7 +28,7 @@
 | `scripts/verify-bootstrap.mjs` | 15 | 15 | 3.4s | PASS |
 | `scripts/verify-cards-click.mjs` | 6 | 6 | 0.2s | PASS |
 | `scripts/verify-cards-ui.mjs` | 23 | 23 | 0.1s | PASS |
-| `scripts/verify-cards.mjs` | 34 | 34 | 2.0s | PASS |
+| `scripts/verify-cards.mjs` | 37 | 37 | 2.0s | PASS |
 | `scripts/verify-cf.mjs` | 8 | 8 | 1.8s | PASS |
 | `scripts/verify-client.mjs` | 38 | 38 | 0.1s | PASS |
 | `scripts/verify-connect-api.mjs` | 17 | 17 | 11.5s | PASS |
@@ -53,7 +53,7 @@
 | `scripts/verify-tunnel-drift.mjs` | 21 | 21 | 29.6s | PASS |
 | `scripts/verify-user-journey.mjs` | 31 | 31 | 17.3s | PASS |
 
-> 合计 **33 套件 / 500 条断言**（`test/*` 77 条 + `verify-*` 423 条；`e2e-panel` / `jobs` / `panel-trust` 是 JSON 型、不计断言数但计入套件数）。
+> 合计 **33 套件 / 503 条断言**（`test/*` 77 条 + `verify-*` 426 条；`e2e-panel` / `jobs` / `panel-trust` 是 JSON 型、不计断言数但计入套件数）。
 > 跑它：`node scripts/run-all.mjs`（≈281s）。三个数字（套件数 / 断言数 / 耗时）每轮都可能变，**以总表为准**。
 
 ## 2. 本轮修掉的问题（都是验证代码自己的问题）
@@ -141,7 +141,7 @@ node scripts/run-all.mjs --timeout 60000 # 单套件上限（默认 180s），�
 串行总跑实测（2026-12-04）：
 
 ```
-套件 33 个 · 断言 500 条（通过 500）· 总耗时 338.0s / 336.7s（最终两轮）
+套件 33 个 · 断言 503 条（通过 503）· 总耗时 264.9s / 253.3s（最终两轮）
 TOTAL suites=33 pass=33 fail=0
 （`verify-port-conflict` 23→24：用例 C 的顺序竞态已修——先 `listen` 并断言 `listening===true`，再起网关，释放后确认 `listening===false`）
 ```
