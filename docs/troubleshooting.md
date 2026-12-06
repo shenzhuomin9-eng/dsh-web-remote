@@ -588,3 +588,38 @@ restart-dsh.cmd
 ```
 
 重启后 `curl -s -m 5 -o /dev/null -w '%{http_code}\n' http://127.0.0.1:41790/` 应恢复 200。
+
+## 附：DSH 桌面窗口里「远程访问」一直「网关未就绪」（dsh-app://，2026-12-06 已修）
+
+**现象**：在 DeepSeek Harness 桌面窗口的「设置 → 远程访问」里，标题下一直显示
+「网关未就绪，正在重试…（第 N 次）」，没有四张卡；但本机 `curl -H 'x-dsh-panel: 1'
+http://127.0.0.1:41790/api/access/cards` 是 200。
+
+**原因**：新版 DSH 桌面页面的源是 `dsh-app://app`，不是 `null`。旧闸把 `dsh-app://app`
+当跨站 Origin 拒绝；CORS 预检 OPTIONS 也没回 `access-control-allow-origin` /
+`access-control-allow-private-network`，浏览器连 GET 都没发出去。所以网关侧看不到
+`/api/access/cards` 请求，面板只能报「网关未就绪」。
+
+**修复**（0.6.1）：
+- `panelDenial()` 接受 `dsh-app:` / `dsh-web:` / `file:` 作为本地面板源（仍要求回环 peer、
+  `x-dsh-panel`、回环 Host，并拒绝代理头）；
+- `applyCors()` 回显该源，补 `Access-Control-Allow-Private-Network: true`；
+- `verify-cards.mjs` t48 三条断言：GET 200、OPTIONS 204、PNA=true。
+
+**验证**（本机）：
+
+```bash
+curl -s -D - -o /dev/null -X OPTIONS \
+  -H 'Origin: dsh-app://app' \
+  -H 'Access-Control-Request-Method: GET' \
+  -H 'Access-Control-Request-Headers: x-dsh-panel' \
+  -H 'Access-Control-Request-Private-Network: true' \
+  http://127.0.0.1:41791/api/access/cards
+# 期望 204 + access-control-allow-origin: dsh-app://app
+# + access-control-allow-headers: content-type, x-dsh-panel
+# + access-control-allow-private-network: true
+```
+
+**生效**：必须重启 DSH（宿主启动时加载）。桌面窗口里的面板在重启后应直接出四张卡；
+如果仍是「第 9 次」，先关掉设置窗口再打开一次。**不要**用手机公网链接开这个面板：
+管理 API 仍只允许本机直连。

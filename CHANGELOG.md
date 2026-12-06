@@ -22,6 +22,11 @@
 - **localhost 面板空白（P1）**：DSH 页面在 `localhost:41790` 时，面板先请求 `127.0.0.1:41790`，
   被浏览器判为 cross-site → 401；旧 client 把 401 当业务数据，渲染成 0 张卡。
   `client/index.js` 改为同源优先，并把 `PANEL_UNAUTHORIZED` 明确显示成红色错误。
+- **真实 DSH 桌面面板一直「网关未就绪」（P0）**：新版 Electron 页面源是 `dsh-app://app`，
+  旧闸把它当跨站 Origin 拒绝，且预检 OPTIONS 没回 CORS / Private-Network-Access 头，浏览器
+  连 GET 都不发。`panelDenial()` 接受 `dsh-app:` / `dsh-web:` / `file:` 作为本地面板源；
+  `applyCors()` 回显该源并补 `Access-Control-Allow-Private-Network: true`。
+  `verify-cards` 新增 t48 三条断言（GET、OPTIONS、PNA），浏览器面板需重启 DSH 后加载。
 - **取消授权残留（P1）**：`lib/auth.js` 的 `entry.stop()` 以前 fire-and-forget 地调
   `taskkill /T /F`，cancel 接口先回 200，调用方立刻查 pid 会看到 1~2 个未收掉的进程；
   现在 await taskkill 完成后再返回，`verify-connect-api` 连跑 5 次 17/17。
