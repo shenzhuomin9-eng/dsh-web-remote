@@ -4,7 +4,7 @@
 
 ## 1. 现状一句话
 
-**四张通道卡片已可用、Cloudflare Worker 固定域名已真实部署、M1 三项健壮性（端口让位 / 15s 自愈 / 隧道漂移自动同步 + quick tunnel 掉线自愈）已落地；验收 33 个套件、508 条断言，一个入口 `node scripts/run-all.mjs` 全绿（数字会变，以总表为准）。** GitHub 已发布 [v0.6.3](https://github.com/shenzhuomin9-eng/dsh-web-remote/releases/tag/v0.6.3)；剩余人工项只有 Tailscale 账号登录与真机冒烟（§4）。门槛是 `TOTAL ... fail=0`（见 §2）。
+**四张通道卡片已可用、Cloudflare Worker 固定域名已真实部署、M1 三项健壮性（端口让位 / 15s 自愈 / 隧道漂移自动同步 + quick tunnel 掉线自愈）已落地；验收 33 个套件、508 条断言，一个入口 `node scripts/run-all.mjs` 全绿（数字会变，以总表为准）。** GitHub 已发布 [v0.6.4](https://github.com/shenzhuomin9-eng/dsh-web-remote/releases/tag/v0.6.4)；剩余人工项只有 Tailscale 账号登录与真机冒烟（§4）。门槛是 `TOTAL ... fail=0`（见 §2）。
 
 ## 2. 一分钟跑起来
 
