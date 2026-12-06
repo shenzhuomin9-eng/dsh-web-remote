@@ -1,7 +1,7 @@
 {
   "name": "dsh-web-remote",
-  "version": "0.5.0",
-  "description": "DSH 插件：手机/平板访问自己的 DSH。lan / tailnet-direct / tailnet-funnel / cloudflare / frp 多线路编排，一条 /go 入口并行探测自动跳最快线路，跨 origin 用 90 s 一次性 HMAC 令牌交接登录态。",
+  "version": "0.6.0",
+  "description": "DSH 插件：手机/平板访问自己的 DSH。局域网 / Tailscale / Cloudflare 固定域名 / 中转代理 四条通道并列摆出、每条带实测延迟、用哪条你自己决定；一条 /go 入口并行探测自动跳最快线路，跨 origin 用 90 s 一次性 HMAC 令牌交接登录态。",
   "license": "MIT",
   "author": "DSH Access Console contributors",
   "type": "module",
@@ -16,9 +16,20 @@
     "lib",
     "client",
     "cordis.patch.yml",
-    "docs",
-    "scripts",
-    "test",
+    "docs/*.md",
+    "docs/images/*.png",
+    "assets",
+    "scripts/verify-*.mjs",
+    "scripts/e2e-*.mjs",
+    "scripts/mock-cf.mjs",
+    "scripts/watchdog.mjs",
+    "scripts/cf-sync.mjs",
+    "scripts/make-doc-shots.mjs",
+    "scripts/make-market-icon.mjs",
+    "scripts/rename.mjs",
+    "scripts/crosscheck-qr.mjs",
+    "scripts/client-module.mjs",
+    "test/*.mjs",
     "README.md",
     "LICENSE",
     "CHANGELOG.md"
@@ -35,7 +46,7 @@
   "engines": {
     "node": ">=20.0.0"
   },
-  "private": true,
+  "private": false,
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
@@ -49,13 +60,14 @@
     }
   },
   "scripts": {
-    "check": "node --check lib/index.js && node --check lib/install.js && node --check lib/deploy.js && node --check client/index.js && node --check scripts/watchdog.mjs && node --check scripts/verify-package.mjs",
-    "verify": "node scripts/verify-package.mjs && node scripts/verify-contract.mjs",
-    "test": "node test/host-selftest.mjs && node test/auth-selftest.mjs && node test/entries-selftest.mjs && node test/qr-selftest.mjs && node test/deploy-selftest.mjs",
+    "check": "node --check lib/index.js && node --check lib/install.js && node --check lib/deploy.js && node --check lib/tunnel-sync.js && node --check client/index.js && node --check scripts/watchdog.mjs && node --check scripts/verify-package.mjs",
+    "verify": "node scripts/check-no-secrets.mjs && node scripts/verify-package.mjs && node scripts/verify-contract.mjs",
+    "test": "node scripts/run-all.mjs",
     "watchdog": "node scripts/watchdog.mjs",
     "serve": "node lib/index.js --serve",
     "supervise": "node lib/index.js --supervise",
-    "status": "node lib/index.js --status"
+    "status": "node lib/index.js --status",
+    "test:fast": "node test/host-selftest.mjs && node test/auth-selftest.mjs && node test/entries-selftest.mjs && node test/qr-selftest.mjs && node test/deploy-selftest.mjs && node test/live-smoke.mjs"
   },
   "dependencies": {}
 }

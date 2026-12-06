@@ -12,6 +12,11 @@
         gateway:
           host: 127.0.0.1
           port: 41790
+          portPolicy:
+            retryBaseMs: 1200
+            retryWindowMs: 120000
+            selfProbeTimeoutMs: 600
+          healthMs: 15000
         dsh:
           host: 127.0.0.1
           port: null
@@ -60,6 +65,7 @@
             enabled: false
             accountId: ""
             scriptName: dsh-relay
+            syncMs: 5000
           frp:
             enabled: false
             bin: frpc

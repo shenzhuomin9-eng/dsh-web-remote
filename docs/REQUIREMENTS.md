@@ -64,7 +64,7 @@
 | ID | 需求 | 状态 |
 |---|---|---|
 | FR-3.1 | 临时隧道地址变化时，卡片显示新地址（每次请求现读 `primary.txt`） | ✅ |
-| FR-3.2 | 隧道地址变化时**自动**把新地址写入 Cloudflare KV（Worker 的 `primary`） | 🚧 |
+| FR-3.2 | 隧道地址变化时**自动**把新地址写入 Cloudflare KV（Worker 的 `primary`） | ✅（`lib/tunnel-sync.js`；`verify-tunnel-drift` 21 条） |
 | FR-3.3 | 支持给 Worker 绑自定义域名（解决国内 workers.dev 不可达） | ⏳ |
 | FR-3.4 | Worker 的 `fallback` 键写入 Tailscale 固定地址，隧道挂了可回落 | ✅ |
 
@@ -76,11 +76,11 @@
 
 | ID | 需求 | 状态 |
 |---|---|---|
-| NFR-1 | **端口冲突让位**：41790 被占时，先判占用者是否自身旧实例；否则退避重试 ≥120s，面板显示"网关重试中" | 🚧 |
-| NFR-2 | **网关健康自愈**：15s 自检监听，掉线自动重绑 | 🚧 |
+| NFR-1 | **端口冲突让位**：41790 被占时，先判占用者是否自身旧实例；否则退避重试（前 6 档 1.2/2/3/5/8/13s，**第 5 档起封顶 20s**，累计窗口仍 ≥120s），面板显示"网关重试中（第 N 次），约 X 秒后重试" | ✅（`verify-port-conflict` 24 条） |
+| NFR-2 | **网关健康自愈**：15s 自检监听，掉线自动重绑；relay 未启用时不参与判定（`relayListening=null`） | ✅（`verify-health` 15 条） |
 | NFR-3 | **状态目录隔离**：所有测试用 `DSH_WEB_REMOTE_STATE`；**禁止删除真实 `cf-token.txt` / `worker-domain.txt`** | ✅（曾因违反而误删真实部署记录） |
 | NFR-4 | 凭据只落本机状态目录，不进日志、不回传前端；面板显示打码 | ✅ |
-| NFR-5 | 面板基址顺序：上次成功 → 41790 → 41791 → 同源；单次探测 1.2s 超时；全失败提示"网关未就绪" | ✅（提示语待补） |
+| NFR-5 | 面板基址顺序：上次成功 → 41790 → 41791 → 同源；单次探测 1.2s 超时；全失败提示"网关未就绪，正在重试…"（3s 自动重试，超限提示重启；`?nofallback=1` 可只走上次成功+同源；命中备用基址会明示） | ✅（`verify-cards-ui` 16 条） |
 | NFR-6 | 注入到 DSH 页面的脚本**不做自动切线路**，只注册 Service Worker | ✅ |
 
 ### 4.2 性能
@@ -95,7 +95,7 @@
 
 | ID | 需求 | 状态 |
 |---|---|---|
-| NFR-10 | 所有对外通道要求访问钥匙 | ✅ |
+| NFR-10 | 所有对外通道要求访问钥匙；**面板 API（cards/card 动作/health/key/routes/entries/connect/logs/deploy/bootstrap/pair/auth-\*）另需 `x-dsh-panel: 1` + 本机回环 + 回环 Origin，并拒绝代理头（`cf-connecting-ip`/`cf-ray`/`x-forwarded-*`/`tailscale-user-*`）与非回环 Host，无头/隧道一律 401** | ✅（`verify-faults` 46 条含鉴权用例、`verify-bootstrap` 15 条、`verify-connect-api` 17 条、`verify-cards` 34 条含 t45 代理头/Host 矩阵、`verify-cards-ui`） |
 | NFR-11 | `.gitignore` 覆盖 access-key / cf-token / worker-domain / primary / ts-hostname / frp.json / .secrets | ✅ |
 | NFR-12 | 文档写明"暴露公网"的语义与最小权限（`docs/security.md`） | ✅ |
 | NFR-13 | Cloudflare Token 权限最小化：Workers Scripts:Edit + KV Storage:Edit + Account Settings:Read | ✅ |
@@ -117,17 +117,17 @@
 | `verify-cred.mjs` | 凭据优先级 | 5 |
 | `verify-marketplace.mjs` | 市场提交硬性检查 | 10 |
 
-**合计 80 条断言。**
+**合计 500 条断言（33 个套件 = 6 个 `test/*.mjs` + 27 个 `scripts/verify-*.mjs`；以 `node scripts/run-all.mjs` 的总表为准）。**
 
 ### 5.2 待补的验收门
 
 | 用例 | 内容 | 状态 |
 |---|---|---|
-| 陌生用户旅程 | 全新状态目录 → 只有"配置 Worker"可点 → 展开 → 贴 token → 部署 → 变可用并折叠 | 🚧 |
-| 端口冲突 | 先占 41790 再起网关，断言让位/重试 | 🚧 |
-| 隧道漂移 | 改 primary.txt → 断言 KV 自动更新 | 🚧 |
-| 重启自愈 | 重启 DSH 后 30s 内面板恢复 | 🚧 |
-| 真机冒烟 | iOS Safari / iOS 主屏幕 / Android Chrome / 桌面 | 🚧（需手动清单） |
+| 陌生用户旅程 | 全新状态目录 → 只有"配置 Worker"可点 → 展开 → 贴 token → 部署 → 变可用并折叠 | ✅ `verify-user-journey` 31 条 |
+| 端口冲突 | 先占 41790 再起网关，断言让位/重试 | ✅ `verify-port-conflict` 24 条（含真实退避 ~72s 后释放、**≤22s（实测 ~20s）接管**） |
+| 隧道漂移 | 改 primary.txt → 断言 KV 自动更新 | ✅ `verify-tunnel-drift` 21 条 |
+| 重启自愈 | 重启 DSH 后面板恢复：**第 5 档起封顶 20s，实测 ~20s 接管（断言 ≤22s）**（旧文案"30s 内"已修正） | ✅ `verify-health` 15 条 + `verify-port-conflict` 用例 C |
+| 真机冒烟 | iOS Safari / iOS 主屏幕 / Android Chrome / 桌面 | 🚧 待用户重启 DSH 后人工复核（`docs/device-matrix.md` 逐格打勾） |
 
 ---
 
@@ -143,7 +143,7 @@
 | `.github/workflows/ci.yml`（node 20/22 × 9 项检查） | ✅ |
 | `assets/icon-180.png`（180×180 位图） | ✅ |
 | 推送代码到远端 | 🚧 **当前阻塞：令牌无该仓库写权限（403）** |
-| `package.json` `private: true → false` | 🚧 |
+| `package.json` `private: true → false` | ✅ 已改（`private: false`） |
 | 发 `v0.6.0` Release + `npm pack` 产物 | 🚧 |
 | `npm publish`（包名 `dsh-web-remote`） | 🚧 |
 
@@ -171,12 +171,12 @@ icon: https://raw.githubusercontent.com/shenzhuomin9-eng/dsh-web-remote/main/ass
 
 ### 6.3 发版检查表
 
-- [ ] 全部测试套件绿（80 断言）
-- [ ] `private` 改 `false`、版本号、`files` 干净
-- [ ] `.gitignore` 覆盖机密与备份目录
-- [ ] `npm pack` 产物挂 GitHub Release
-- [ ] CHANGELOG 按 Keep a Changelog
-- [ ] 市场 YAML 通过 `verify-marketplace.mjs`
+- [x] 全部测试套件绿 —— `node scripts/run-all.mjs`：33 套件 / **500** 条断言 / `TOTAL suites=33 pass=33 fail=0`（数字以总表为准）
+- [x] `private: false`、版本号 `0.6.0`（`package.json` / `lib/index.js` 的 `PLUGIN_VERSION` 同步，`verify-package` 守着）、`files` 白名单已收窄
+- [x] `.gitignore` 覆盖机密与备份目录；另有 `scripts/check-no-secrets.mjs` 扫进包面（全绿，`SUMMARY total=N pass=N fail=0`）
+- [x] CHANGELOG 按版本分节（`## 0.6.0 — 2026-12-04`），版本号与 `PLUGIN_VERSION` 同步
+- [x] 市场 YAML 通过 `verify-marketplace.mjs`（10/10）
+- [ ] `npm pack` 产物挂 GitHub Release —— 等推送权限（§6.1）
 
 ---
 
@@ -185,10 +185,10 @@ icon: https://raw.githubusercontent.com/shenzhuomin9-eng/dsh-web-remote/main/ass
 | 里程碑 | 内容 | 完成定义（DoD） |
 |---|---|---|
 | **M0 现状** | 四卡面板、CF 一键部署、中转工具、80 断言 | ✅ |
-| **M1 健壮性** | NFR-1 端口让位、NFR-2 自愈、FR-3.2 隧道自动同步 KV、NFR-5 提示语 | 端口冲突/隧道漂移/重启自愈 三脚本绿 |
-| **M2 陌生用户** | 模拟用户旅程脚本 + 文档（安装/配置/排障/设备矩阵） | 新装用户 5 分钟内配通 |
-| **M3 上线** | 推送、Release、npm publish、CI 绿 | 仓库可 clone 能装 |
-| **M4 上架** | 市场 PR | CI 通过 + 维护者合并 |
+| **M1 健壮性** ✅ | NFR-1 端口让位、NFR-2 自愈、FR-3.2 隧道自动同步 KV、NFR-5 提示语 | ✅ **DoD 达成**：三脚本绿 —— 端口冲突 `verify-port-conflict` **24** 条、隧道漂移 `verify-tunnel-drift` **21** 条、重启自愈 `verify-health` **15** 条；`node scripts/run-all.mjs` 整套 33 套件 / 500 条断言 fail=0 |
+| **M2 陌生用户** 🚧 | 模拟用户旅程脚本 + 文档（安装/配置/排障/设备矩阵） | 脚本与文档已就绪（`verify-user-journey` 31 条 + `docs/device-matrix.md`），但「新装用户 5 分钟内配通」要人工真机冒烟才算数 → 待填表 |
+| **M3 上线** 🚧 | 推送、Release、npm publish、CI 绿 | CI 已绿（ubuntu 全量 verify + windows M1 套件/faults 闸门）；差推送权限、Release、publish |
+| **M4 上架** 🚧 | 市场 PR | YAML 自检 10/10 已绿；差仓库推送后提交 PR |
 
 ---
 
@@ -197,8 +197,8 @@ icon: https://raw.githubusercontent.com/shenzhuomin9-eng/dsh-web-remote/main/ass
 | # | 风险 | 已发生 | 对策 | 状态 |
 |---|---|---|---|---|
 | R1 | 测试脚本删掉真实 `worker-domain.txt` → 面板退回"配置 Worker" | ✅ 发生过 | 测试只用隔离目录（NFR-3） | 已修 |
-| R2 | 网关端口被占 → 静默死亡 → 面板 `Failed to fetch` | ✅ 发生过 | 端口让位 + 自愈（NFR-1/2） | 待做 |
-| R3 | 隧道地址漂移 → Worker 502 | ✅ 发生过 | 自动同步 KV（FR-3.2） | 待做 |
+| R2 | 网关端口被占 → 静默死亡 → 面板 `Failed to fetch` | ✅ 发生过 | 端口让位 + 自愈（NFR-1/2） | **已修**（`verify-port-conflict` 24 条 / `verify-health` 15 条；面板改显示「网关未就绪，正在重试…」而不是 `Failed to fetch`） |
+| R3 | 隧道地址漂移 → Worker 502 | ✅ 发生过 | 自动同步 KV（FR-3.2） | **已修**（`lib/tunnel-sync.js` 5s 自动同步 + 失败回填卡片 note；`verify-tunnel-drift` 21 条） |
 | R4 | funnel 判定写死端口 → 一直提示"开启 funnel" | ✅ 发生过 | 判定不绑端口 | 已修 |
 | R5 | Cloudflare 子域接口用 PUT → 405 | ✅ 发生过 | 改 POST + GET 账号子域 | 已修 |
 | R6 | Worker 上传缺 KV 绑定 → 部署成功但 500 | ✅ 发生过 | metadata 带 bindings | 已修 |
@@ -218,8 +218,13 @@ icon: https://raw.githubusercontent.com/shenzhuomin9-eng/dsh-web-remote/main/ass
 
 ## 10. 待办（按优先级）
 
-1. **解除推送阻塞**（token 权限）→ 推送 → Release；
-2. M1 三项健壮性 + 三个验收脚本；
-3. M2 陌生用户旅程脚本 + `docs/device-matrix.md`；
-4. 截图 5 张（面板总览 / CF 展开 / 中转工具 / 手机实机 / 通道示意）；
-5. 市场 PR。
+> 状态核对时间：2026-12-04（0.6.0 收口轮）。**本仓库不自动推送**：凡涉及远端动作的条目都标「待用户确认」。
+
+1. ✅ M1 三项健壮性（端口让位 / 15s 自愈 / 隧道漂移自动同步 KV）+ 健康端点 + 面板提示；
+2. ✅ 验收脚本：端口冲突 / 隧道漂移 / 重启自愈 / 陌生用户旅程 / 故障注入 / 响应头 / 等 27 个 `scripts/verify-*.mjs`
+   （一条命令跑完用 `node scripts/run-all.mjs`；发布闸门另跑 `FAULTS_STRICT=1 node scripts/verify-faults.mjs`）；
+3. ✅ 文档与设备矩阵（`docs/device-matrix.md`、`docs/troubleshooting.md`）；
+4. ✅ 截图 5 张（`docs/images/*.png`）；
+5. ⏸ **推送 → Release → 市场 PR**：推送需要用户先解除 token 权限（fine-grained token 无新仓库写权限）；
+    Releases / 市场提交材料已就绪，均**待用户确认**后执行（本仓库不做 git commit / push / 发布）。
+6. ⏸ **真机复核**：用户重启 DSH 后按 `docs/HANDOFF.md` 的自检清单走一遍（注意 41790 可能还被旧拷贝占着，见该清单第一条）。

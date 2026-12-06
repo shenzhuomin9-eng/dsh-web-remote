@@ -33,7 +33,8 @@ function sleep(ms) { return new Promise(function (resolve) { setTimeout(resolve,
 function call(port, method, pathname, options) {
   const opts = options || {}
   return new Promise(function (resolve, reject) {
-    const headers = Object.assign({}, opts.headers)
+    // t18：面板管理面统一要 x-dsh-panel:1（无头 401）；需要测「无头」时显式传 {'x-dsh-panel': ''} 覆盖
+    const headers = Object.assign({ 'x-dsh-panel': '1' }, opts.headers)
     if (opts.cookie) headers.cookie = opts.cookie
     const payload = opts.body === undefined ? null : (typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body))
     if (payload !== null) headers['content-length'] = String(Buffer.byteLength(payload))
@@ -244,6 +245,24 @@ await check('错误面：PUT 405 + Allow；POST 缺 route 400；非 JSON 400', a
   const badJson = await deploy('POST', '', '{oops')
   if (badJson.status !== 400) throw new Error('badJson=' + badJson.status)
   return '405 + 400 + 400'
+})
+
+// t18：面板管理面鉴权回归（无头 401 结构化 / 带头 200 / 非回环 Origin 也拒）
+await check('/api/access/deploy 缺 x-dsh-panel 时返回 401 且是结构化 PANEL_UNAUTHORIZED', async function () {
+  const res = await call(gwPort, 'GET', '/api/access/deploy', { headers: { 'x-dsh-panel': '' } })
+  if (res.status !== 401) throw new Error('status=' + res.status)
+  if (!res.json || res.json.code !== 'PANEL_UNAUTHORIZED') throw new Error('body=' + String(res.text).slice(0, 120))
+  return '401 ' + res.json.code
+})
+await check('/api/access/deploy 带 x-dsh-panel 时正常 200', async function () {
+  const res = await call(gwPort, 'GET', '/api/access/deploy')
+  if (res.status !== 200) throw new Error('status=' + res.status + ' body=' + String(res.text).slice(0, 100))
+  return 'len=' + res.text.length
+})
+await check('/api/access/deploy 带面板头但 Origin 非回环仍返回 401', async function () {
+  const res = await call(gwPort, 'GET', '/api/access/deploy', { headers: { origin: 'https://evil.example' } })
+  if (res.status !== 401) throw new Error('status=' + res.status)
+  return '401'
 })
 
 await instance.stop()

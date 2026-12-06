@@ -284,7 +284,7 @@ PASS 400：缺 id —— 人话里列出可用 id — 请求体缺少 id。可�
 PASS 400：enabled 不是布尔 / 请求体不是 JSON — 两个 400 都给了解释
 PASS 404：未知 id —— reason 里带已注册列表 — 没有这条线路：nope。已注册：lan / tailnet-direct / tailnet-funnel / clou
 PASS 405：PUT 被拒且带 Allow — allow=GET, HEAD, POST
-PASS 开关开启：lan 真的监听，卡片带 url/status，TCP 可连 — url=http://100.70.141.25:7413/?t=*** reachable=true
+PASS 开关开启：lan 真的监听，卡片带 url/status，TCP 可连 — url=http://100.x.y.z:7413/?t=*** reachable=true
 PASS 幂等：重复开启仍 200，不报错 — took=39ms
 PASS 开关关闭：lan 停止监听，卡片 enabled=false，TCP 连不上 — closed, entries.counts={"enabled":0,"reachable":0,"down":0}
 PASS 并发合并：同一 id 两个相同请求只 start 一次 — start=1（合并成功）

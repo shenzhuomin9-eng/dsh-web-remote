@@ -49,7 +49,7 @@ interface AccessRoute {
 | `probeUrl()` | 同步 | `/go`、面板测速 | 返回绝对 `http(s)` URL 或 `null`；不探测、不发请求 |
 | `entryUrl()` | 同步 | 面板「复制链接/二维码」 | 可含一次性令牌；令牌必须每次调用现签，禁止缓存 |
 | `start()` | Promise | 插件启动、面板开关 | 幂等；并发调用合并为同一个 Promise；失败必须 `reject` 带 `code` |
-| `stop()` | Promise | 插件卸载、面板开关、看门狗 | 幂等；必须在 `dispose` 内 3 s 内完成或放弃 |
+| `stop()` | Promise | 插件卸载、面板开关、看门狗 | 幂等；必须在 `dispose` 内 3 s 内完成或放弃。**必须收整棵进程树**：`spawn` 到 `.cmd/.bat`（scoop/npm 便携安装）时命令行会被 `cmd.exe /c` 包一层，真正干活的是**孙进程**，只 kill 直接子进程会留孤儿（实测残留过 `ping -n 6`）——Windows 上先 `taskkill /PID <pid> /T /F` 再走 SIGTERM/SIGKILL 兜底 |
 | `status()` | 同步 | 面板、`/api/access/routes` | 只读缓存值，禁止阻塞；`detail` 用人话 |
 
 `assertRoute(route)` 会把上表逐条跑一遍，失败抛 `RouteContractError`（`code = 'ROUTE_CONTRACT'`，`problems` 数组列全部问题）。注册表 `add()` 即调用它，坏线路进不来。

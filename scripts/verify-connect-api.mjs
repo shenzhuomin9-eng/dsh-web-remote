@@ -49,7 +49,8 @@ async function waitUntil(test, ms, label) {
 function call(port, method, pathname, options) {
   const opts = options || {}
   return new Promise(function (resolve, reject) {
-    const headers = Object.assign({}, opts.headers)
+    // t18：面板管理面统一要 x-dsh-panel:1（无头 401）；需要测「无头」时显式传 {'x-dsh-panel': ''} 覆盖
+    const headers = Object.assign({ 'x-dsh-panel': '1' }, opts.headers)
     if (opts.cookie) headers.cookie = opts.cookie
     const payload = opts.body === undefined ? null : (typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body))
     if (payload !== null) headers['content-length'] = String(Buffer.byteLength(payload))
@@ -224,8 +225,10 @@ await check('POST cancel：回到 needs-login，且不残留子进程', async fu
   const ts = res.json.providers.tailscale
   if (ts.state !== 'needs-login') throw new Error('state=' + ts.state + ' detail=' + ts.detail)
   if (ts.authUrl !== null) throw new Error('cancel 之后还留着 authUrl')
-  await sleep(1200)
-  const survivors = pids().filter(alive)
+  // 子进程退出是异步的：固定 sleep 1200ms 在机器繁忙/Windows taskkill 收树时不够，
+  // 会偶发把「马上要退出的进程」误判成残留。轮询到 5s 仍活着才算真残留（不是放宽断言）。
+  let survivors = pids().filter(alive)
+  for (let i = 0; i < 25 && survivors.length; i++) { await sleep(200); survivors = pids().filter(alive) }
   if (survivors.length) throw new Error('残留进程：' + survivors.join(','))
   return 'needs-login + 0 残留'
 })
@@ -280,9 +283,53 @@ await check('错误面：未知 kind / 未知 action / 非 JSON / 405 全部人�
 
 await check('退出后无残留（dispose 清掉 up / login 子进程）', async function () {
   await connect('POST', { kind: 'tailscale', action: 'login' })
-  await instance.stop()
-  await sleep(1800)
-  const survivors = pids().filter(alive)
+  // t27/P1：pair 与 auth-* 是「已授权放行、未授权必须过面板闸」的混合闸 ——
+  // 公开模式下无头就能拿一次性交接令牌（?t=…）绕过钥匙，这条必须钉住。
+  await check('pair 无头 → 401 且 body 不含交接令牌/配对 URL（t27/P1）', async function () {
+    const res = await call(gwPort, 'GET', '/api/access/pair', { headers: { 'x-dsh-panel': '' } })
+    if (res.status !== 401) throw new Error('status=' + res.status)
+    if (res.text.indexOf('"token"') >= 0 || res.text.indexOf('?t=') >= 0) throw new Error('body 里出现了令牌：' + res.text.slice(0, 100))
+    if (!res.json || res.json.code !== 'PANEL_UNAUTHORIZED') throw new Error('body=' + res.text.slice(0, 100))
+    return '401 ' + res.json.code
+  })
+  await check('pair 带面板头 → 200（面板自身照常可用）', async function () {
+    const res = await call(gwPort, 'GET', '/api/access/pair')
+    if (res.status !== 200) throw new Error('status=' + res.status)
+    return 'len=' + res.text.length
+  })
+  // 「带 LAN cookie 也放行」这条需要 private 模式（public 模式下不会有 cookie），
+  // 由 scripts/verify-bootstrap.mjs（public:false + 真 cookie）覆盖，这里不重复造实例。
+  await check('auth-state 无头 → 401、带头 → 200（auth-* 同一道混合闸）', async function () {
+    const no = await call(gwPort, 'GET', '/api/access/auth-state', { headers: { 'x-dsh-panel': '' } })
+    const yes = await call(gwPort, 'GET', '/api/access/auth-state')
+    if (no.status !== 401) throw new Error('无头 status=' + no.status)
+    if (yes.status !== 200) throw new Error('带头 status=' + yes.status)
+    return '401/200'
+  })
+
+  // t18：面板管理面鉴权回归（无头 401 结构化 / 带头 200 / 非回环 Origin 也拒）
+await check('/api/access/connect 缺 x-dsh-panel 时返回 401 且是结构化 PANEL_UNAUTHORIZED', async function () {
+  const res = await call(gwPort, 'GET', '/api/access/connect', { headers: { 'x-dsh-panel': '' } })
+  if (res.status !== 401) throw new Error('status=' + res.status)
+  if (!res.json || res.json.code !== 'PANEL_UNAUTHORIZED') throw new Error('body=' + String(res.text).slice(0, 120))
+  return '401 ' + res.json.code
+})
+await check('/api/access/connect 带 x-dsh-panel 时正常 200', async function () {
+  const res = await call(gwPort, 'GET', '/api/access/connect')
+  if (res.status !== 200) throw new Error('status=' + res.status + ' body=' + String(res.text).slice(0, 100))
+  return 'len=' + res.text.length
+})
+await check('/api/access/connect 带面板头但 Origin 非回环仍返回 401', async function () {
+  const res = await call(gwPort, 'GET', '/api/access/connect', { headers: { origin: 'https://evil.example' } })
+  if (res.status !== 401) throw new Error('status=' + res.status)
+  return '401'
+})
+
+await instance.stop()
+  // 子进程退出是异步的：固定 sleep 1800ms 在机器繁忙时不够（run-all 串行跑到这里就撞过 1 次残留）。
+  // 改成轮询到 5s，仍不退出才算真残留 —— 这是收尾等待，不是放宽断言。
+  let survivors = pids().filter(alive)
+  for (let i = 0; i < 25 && survivors.length; i++) { await sleep(200); survivors = pids().filter(alive) }
   if (survivors.length) throw new Error('残留：' + survivors.join(','))
   return 'stop 后 0 残留（共检查 ' + pids().length + ' 个 pid）'
 })

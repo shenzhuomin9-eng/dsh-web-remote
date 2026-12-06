@@ -26,7 +26,7 @@ const mod = captured.def.factory(ctx.require);
 const tree = mod.SectionShell();
 const flat = JSON.stringify(tree);
 console.log(JSON.stringify({
-  hasLink: flat.includes("https://desktop-79mmd3o.tail203bf5.ts.net/"),
+  hasLink: flat.includes("https://demo-node.tailnet-example.ts.net/"),
   hasThreeSteps: ["Tailscale", "公网入口", "移动端适配"].every((t) => flat.includes(t)),
   hasCopyBtn: flat.includes("复制链接"),
   noQr: !flat.includes("二维码"),

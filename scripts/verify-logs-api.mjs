@@ -32,7 +32,8 @@ function freePort() {
 function call(port, method, pathname, options) {
   const opts = options || {}
   return new Promise(function (resolve, reject) {
-    const headers = Object.assign({}, opts.headers)
+    // t18：面板管理面统一要 x-dsh-panel:1（无头 401）；需要测「无头」时显式传 {'x-dsh-panel': ''} 覆盖
+    const headers = Object.assign({ 'x-dsh-panel': '1' }, opts.headers)
     if (opts.cookie) headers.cookie = opts.cookie
     const req = http.request({ host: '127.0.0.1', port, method, path: pathname, headers }, function (res) {
       const chunks = []
@@ -166,6 +167,27 @@ await check('限速：同一 IP 每分钟 30 次，第 31 次 429 + Retry-After'
   if (hit429.res.text.indexOf('LOGS_RATE_LIMITED') === -1) throw new Error('正文=' + hit429.res.text.slice(0, 60))
   if (!Number(hit429.res.headers['retry-after']) > 0) throw new Error('缺 retry-after')
   return '第 ' + hit429.at + ' 次 429，retry-after=' + hit429.res.headers['retry-after'] + 's'
+})
+
+// t18：面板管理面鉴权回归（无头 401 结构化 / 带头 200 / 非回环 Origin 也拒）
+await check('/api/access/logs 缺 x-dsh-panel 时返回 401 且是结构化 PANEL_UNAUTHORIZED', async function () {
+  const res = await call(gwPort, 'GET', '/api/access/logs', { headers: { 'x-dsh-panel': '' } })
+  if (res.status !== 401) throw new Error('status=' + res.status)
+  if (!res.json || res.json.code !== 'PANEL_UNAUTHORIZED') throw new Error('body=' + String(res.text).slice(0, 120))
+  return '401 ' + res.json.code
+})
+await check('/api/access/logs 带 x-dsh-panel 时通过面板闸（200；若已被本套件的限速用例打满则是 429 而非 401）', async function () {
+  const res = await call(gwPort, 'GET', '/api/access/logs')
+  // 本套件前面已经把每 IP 每分钟 30 次额度打满，这里只要求「不是被闸挡掉」
+  const passedGate = res.status === 200 || (res.status === 429 && res.text.indexOf('LOGS_RATE_LIMITED') >= 0)
+  if (!passedGate) throw new Error('status=' + res.status + ' body=' + String(res.text).slice(0, 100))
+  if (res.text.indexOf('PANEL_UNAUTHORIZED') >= 0) throw new Error('被面板闸挡掉了')
+  return 'status=' + res.status
+})
+await check('/api/access/logs 带面板头但 Origin 非回环仍返回 401', async function () {
+  const res = await call(gwPort, 'GET', '/api/access/logs', { headers: { origin: 'https://evil.example' } })
+  if (res.status !== 401) throw new Error('status=' + res.status)
+  return '401'
 })
 
 await instance.stop()

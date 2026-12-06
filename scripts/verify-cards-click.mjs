@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import vm from "node:vm";
 import { buildCards, RELAY_PORT } from "../lib/cards.js";
-const cards = buildCards({ stateDir: "C:/tmp/none", lanIp: () => "192.168.76.75", lanPort: 41794, key: "k", lanListening: true,
+const cards = buildCards({ stateDir: "C:/tmp/none", lanIp: () => "192.168.1.10", lanPort: 41794, key: "k", lanListening: true,
   tailscale: { loggedIn: true, hostname: "h.ts.net", funnelOn: true }, worker: {}, relay: { port: RELAY_PORT, listening: false } });
 cards.forEach((c, i) => { if (c.order !== i + 1) throw new Error("order mismatch " + c.id) });
 const posts = [];
@@ -9,7 +9,11 @@ const React = { createElement: (t, p, ...k) => ({ t, p: p || {}, k: k.flat().fil
   useState: (i) => { const s = i && typeof i === "object" && "cards" in i ? Object.assign({}, i, { cards, loading: false }) : i; return [s, () => {}] }, useEffect: (f) => f && f() };
 const ctx = { window: { __ModuleLoader__: { load: (d) => { ctx.def = d } }, open: () => {} }, require: (n) => (n === "react" ? React : {}),
   fetch: async (u, i) => {
-    posts.push({ u, m: (i && i.method) || "GET" });
+    // 真实 DSH 页面在 5188，面板 API 不在同源；同源先探一次会 404，再落到 41790。
+    // 这里把 5188 的 /api/access/* 明确模拟成 404，验证「同源优先 + 失败回落」而不是让桩把 404 也当成功。
+    const sameOriginApi = /^http:\/\/127\.0\.0\.1:5188\/api\/access\//.test(String(u));
+    posts.push({ u, m: (i && i.method) || "GET", ok: !sameOriginApi });
+    if (sameOriginApi) return { ok: false, status: 404, text: async () => "not found", json: async () => ({}) };
     const payload = /cards$/.test(u) ? { ok: true, cards } : { ok: true, message: "done" };
     return { ok: true, text: async () => JSON.stringify(payload), json: async () => payload };
   },
@@ -38,8 +42,10 @@ const expectPosts = live.filter((b) => {
   const card = cards.find((c) => (b.k || []).join("") === c.action.label && !c.action.terminal);
   return !card || (card.fields || []).length === 0;
 }).length;
-chk("无表单的可点按钮各发一次 POST", newPosts.length === expectPosts, "posts=" + newPosts.length + " expect=" + expectPosts);
-chk("POST 全部指向 41790", newPosts.every((x) => x.u.startsWith("http://127.0.0.1:41790/api/access/card/")), newPosts[0] && newPosts[0].u);
+const actionPosts = newPosts.filter((x) => /\/api\/access\/card\//.test(x.u));
+const okPosts = actionPosts.filter((x) => x.ok);
+chk("无表单的可点按钮各发一次成功 POST（同源 404 试探不算）", okPosts.length === expectPosts, "ok=" + okPosts.length + " expect=" + expectPosts + " all=" + actionPosts.length);
+chk("成功的动作 POST 全部指向 41790", okPosts.every((x) => x.u.startsWith("http://127.0.0.1:41790/api/access/card/")), okPosts[0] && okPosts[0].u);
 const disabled = actions.filter((b) => b.p && b.p.disabled);
 const before2 = posts.length;
 for (const b of disabled) b.p.onClick();

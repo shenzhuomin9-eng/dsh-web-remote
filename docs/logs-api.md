@@ -103,7 +103,7 @@ GET /api/access/logs?route=<id>&limit=<n>
 
 ```
 $ cd dsh-web-remote && node scripts/verify-logs-api.mjs
-PASS GET /api/access/routes：snapshot.gateway 是网关自己，不是 DSH 端口 — gateway=127.0.0.1:63406 lan=100.70.141.25 dsh=63405
+PASS GET /api/access/routes：snapshot.gateway 是网关自己，不是 DSH 端口 — gateway=127.0.0.1:63406 lan=100.x.y.z dsh=63405
 PASS route=gateway：text/plain 尾巴，带 header 与 ring 状态 — lines=5 source=gateway-ring
 PASS limit：默认 200、limit=5 截 5 行、limit=99999 夹到 1000 — limit=5 → 5 行
 PASS 脱敏：访问日志里的 k=/t= 与长 token 一律打码 — k=/t= 已打码，无 40+ 长串

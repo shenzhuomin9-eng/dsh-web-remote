@@ -1,9 +1,25 @@
+// dsh-web-remote / scripts/make-preview.mjs
+// 生成仓库根的 preview.html（面板静态预览）。
+//
+// ⚠ 硬规矩：**禁止读真实状态目录，只能读夹具**。
+//    历史事故：这脚本以前把 stateDir 指向真实状态目录、并把真实 access key 写死在源码里，
+//    结果 preview.html 里带出了真钥匙（k=<real>）。虽然 preview.html 一直不在 npm 包里，
+//    但只要哪天有人把它挪进 files 白名单，凭据就直接发布了。
+//    所以这里一律：stateDir = 临时空目录、key = 短占位、IP = 示例网段、主机名 = 占位 tailnet。
+//    跑完可以用 `grep -cE "k=[A-Za-z0-9_-]{20,}" preview.html` 自检，必须是 0。
+//    机器闸：scripts/check-no-secrets.mjs 会扫「将来会进包的文件」，preview.html 不在包内，
+//    但同一类错误（读真实状态 → 写进会发布的文件）由它兜底。
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { buildCards, RELAY_PORT } from "../lib/cards.js";
 
-const cards = buildCards({ stateDir: "D:/dsh-home/dsh-web-remote", lanIp: () => "192.168.76.75", lanPort: 41794,
-  key: "E7_NLvpZwVJnzFsCqAna2Te6nRsyklYH", lanListening: true,
-  tailscale: { loggedIn: true, hostname: "desktop-79mmd3o.tail203bf5.ts.net", funnelOn: true },
+// 夹具：一个空的临时状态目录（不读任何真实状态）+ 全是占位的展示值
+const FIXTURE_STATE = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-preview-fixture-"));
+const FIXTURE_KEY = "demo"; // 4 位占位，故意短于真钥匙的 20+ 位，避免被误认
+const cards = buildCards({ stateDir: FIXTURE_STATE, lanIp: () => "192.168.1.10", lanPort: 41794,
+  key: FIXTURE_KEY, lanListening: true,
+  tailscale: { loggedIn: true, hostname: "demo-node.tailnet-example.ts.net", funnelOn: true },
   worker: {}, relay: { port: RELAY_PORT, listening: true } });
 
 const css = `

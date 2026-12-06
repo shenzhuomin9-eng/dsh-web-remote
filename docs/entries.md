@@ -179,8 +179,8 @@
 
 ## 9. 局域网地址选择（F4 修复，`lib/lan-ip.js`）
 
-真机验收被卡住的根因：`pairing()` 原来取的是「第一个非环回 IPv4」，在本机正好是 **Tailscale 的 100.70.141.25**。
-手机连的是 192.168.76.x 内网，扫 100.x 的二维码必然打不开。选地址规则现在只有一份、且可单测：
+真机验收被卡住的根因：`pairing()` 原来取的是「第一个非环回 IPv4」，在本机正好是 **Tailscale 的 100.x.y.z**。
+手机连的是 192.168.1.x 内网，扫 100.x 的二维码必然打不开。选地址规则现在只有一份、且可单测：
 
 | 规则 | 实现 |
 |---|---|
@@ -196,20 +196,20 @@
 - `lib/routes/lan.js` 的 `firstLanIPv4()` 现在转发到 `selectLanAddress()`（老调用点不用改）；
 - `lib/entries.js` 的 `pairing()`：选不到地址时返回 `available:false` + `reasonCode:'cgnat-only' | 'unreachable'` + `hint` + `rejected[]`；
 - `lib/gateway.js` 的 `snapshot.lan`：`{ ip, iface, source }`，选不到时整块为 `null` 并附 `snapshot.lanHint`；
-- `lib/index.js` 启动时先 `refreshDefaultRoutes()` 再记一行日志：`lan 入口地址=192.168.76.75 via 以太网 2 source=auto`（真机排障一眼可见）。
+- `lib/index.js` 启动时先 `refreshDefaultRoutes()` 再记一行日志：`lan 入口地址=192.168.1.10 via 以太网 2 source=auto`（真机排障一眼可见）。
 
 ### 自检（`scripts/verify-lan-ip.mjs`，10/10）
 
 ```
 PASS RFC1918 / CGNAT 边界判定 — 9+5 条边界全对
-PASS 同时有 100.x 与 192.168.76.75 → 必须选后者（F4 核心用例） — ip=192.168.76.75 via 以太网 2，100.x 记 cgnat
-PASS 虚拟网卡全部排除（VMware / WSL / utun / Loopback） — accepted 只剩 192.168.76.75
+PASS 同时有 100.x 与 192.168.1.10 → 必须选后者（F4 核心用例） — ip=192.168.1.10 via 以太网 2，100.x 记 cgnat
+PASS 虚拟网卡全部排除（VMware / WSL / utun / Loopback） — accepted 只剩 192.168.1.10
 PASS 只有 100.x → available:false 的语义：ip=null + onlyCgnat + 人话 hint
 PASS env 覆盖优先（DSH_ACCESS_CONSOLE_LAN_IP） — env 生效 + 非法值给 hint
 PASS 排序：默认路由优先 → Ethernet > Wi-Fi → 名称稳定 — 无默认路由→Ethernet 3(ethernet，稳定)；默认路由在 Wi-Fi→Wi-Fi
 PASS 默认路由解析：win32 / linux / darwin 三种输出 — win32=以太网 2 / linux=eth0 / darwin=en0
-PASS 真机：选出的地址不是 100.64/10，也不是虚拟网卡 — 192.168.76.75 via 以太网 2 (ethernet)
-PASS HTTP：pair 与 snapshot.lan 用同一个（非 100.x）地址 — pair=192.168.76.75 snapshot=192.168.76.75
+PASS 真机：选出的地址不是 100.64/10，也不是虚拟网卡 — 192.168.1.10 via 以太网 2 (ethernet)
+PASS HTTP：pair 与 snapshot.lan 用同一个（非 100.x）地址 — pair=192.168.1.10 snapshot=192.168.1.10
 PASS HTTP：env 覆盖后 pair 地址与二维码同步变化 — ip=192.168.99.99，二维码已变
 
 10/10 通过
@@ -218,8 +218,8 @@ PASS HTTP：env 覆盖后 pair 地址与二维码同步变化 — ip=192.168.99.
 ### 真机现状（本机）
 
 ```
-selectLanAddressLive() → 192.168.76.75 via 以太网 2 (ethernet), source=auto
-rejected: 100.70.141.25 (Tailscale, cgnat) / 127.0.0.1 (internal) / 172.23.16.1 (vEthernet WSL, virtual)
+selectLanAddressLive() → 192.168.1.10 via 以太网 2 (ethernet), source=auto
+rejected: 100.x.y.z (Tailscale, cgnat) / 127.0.0.1 (internal) / 172.23.16.1 (vEthernet WSL, virtual)
 ```
 
 ### 注意

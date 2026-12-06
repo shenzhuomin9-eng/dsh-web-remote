@@ -40,7 +40,8 @@ function freePort() {
 function request(port, method, pathname, body) {
   return new Promise(function (resolve, reject) {
     const payload = body === undefined ? null : Buffer.from(JSON.stringify(body), 'utf8')
-    const headers = {}
+    // 面板口（deploy/entries/cards/health…）信任规则要求 x-dsh-panel:1 —— 面板前端也是这么发的。
+    const headers = { 'x-dsh-panel': '1' }
     if (payload) { headers['content-type'] = 'application/json'; headers['content-length'] = String(payload.length) }
     const req = http.request({ host: '127.0.0.1', port, method, path: pathname, headers }, function (res) {
       const chunks = []

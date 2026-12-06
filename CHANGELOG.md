@@ -2,6 +2,89 @@
 
 本文件记录 dsh-web-remote 的可见变更。版本号与 package.json / PLUGIN_VERSION 同步。
 
+## 未发布 — 2026-12-06（客户级 E2E 收口）
+
+### 新增
+- `test/fixtures/customer/`：客户级 E2E 的“单纯素材”（hello.txt / faq.md / numbers.csv /
+  questions.md / tiny.png），只用于真实浏览器验收，不进 npm 包。
+- `scripts/e2e-customer-setup.mjs`：备份真实状态 → 假 CF → 独立网关（41820/41819）→
+  临时工作区；支持 `--status` / `--cleanup` / `--purge`，只杀 manifest 里记录的 pid。
+- `docs/e2e/customer-runbook.md` + `docs/e2e/customer-2026-12-06.md`：客户级验收步骤与实测报告。
+- `scripts/verify-cards.mjs` 增补 t45：公网隧道/反代的面板 API 边界（`cf-connecting-ip` /
+  `cf-ray` / `x-forwarded-for` / 非回环 `Host` → 401 `PANEL_PROXIED` / `PANEL_HOST_FORBIDDEN`）。
+- `scripts/verify-client.mjs` 增补 t46：同源基址优先、401 不再渲染成 0 张卡。
+
+### 修复
+- **面板 API 公网暴露（P0）**：隧道/反代进来时 peer 恒为 127.0.0.1，旧逻辑只靠 Origin；
+  拿到公网链接的人用 `curl -H 'x-dsh-panel: 1'`（不带 Origin）就能读 `cards`（含完整 access key）
+  并触发管理动作。`lib/gateway.js` 的 `panelDenial()` 增加代理头与非回环 Host 两道闸。
+  隔离新实例与真实 41790 均已验证（2026-12-06 重启，PID 52328）：Worker / quick tunnel / Tailscale 带面板头均 401 `PANEL_PROXIED`。
+- **localhost 面板空白（P1）**：DSH 页面在 `localhost:41790` 时，面板先请求 `127.0.0.1:41790`，
+  被浏览器判为 cross-site → 401；旧 client 把 401 当业务数据，渲染成 0 张卡。
+  `client/index.js` 改为同源优先，并把 `PANEL_UNAUTHORIZED` 明确显示成红色错误。
+- **取消授权残留（P1）**：`lib/auth.js` 的 `entry.stop()` 以前 fire-and-forget 地调
+  `taskkill /T /F`，cancel 接口先回 200，调用方立刻查 pid 会看到 1~2 个未收掉的进程；
+  现在 await taskkill 完成后再返回，`verify-connect-api` 连跑 5 次 17/17。
+- **deploy/plan 慢/超时（P1）**：`planInstallFor()` 不再为了一个可选的文件大小去 HEAD
+  github.com；`verify-json-gzip` 用 `DSH_ACCESS_CONSOLE_DEP_STUB=missing` 固定“未装依赖”的
+  大 JSON 形态，单跑/全量跑都稳定 9/9。
+- **代理长连接泄漏（P0）**：客户端刷新/关标签时，`proxy()` 没有销毁上游请求，SSE/长连接会在
+  上游留下僵尸 socket；`agent.maxSockets=64` 被占满后，根 HTML 也会排队等死（实测 412 条
+  ESTABLISHED、根页面 30s 不返回）。现在 `res.on('close')` / `req.on('aborted')` 都会
+  `up.destroy()`；`test/host-selftest.mjs` 新增 t47（客户端断开后上游 socket 必须关闭）。
+- `restart-dsh.cmd` 改为 **ASCII + CRLF**：原文件是 UTF-8/LF，Git Bash 里 `cmd //c` 会把
+  中文行拆成非法命令。内容不变（taskkill + 3s + start）。
+
+### 测试
+- `node scripts/run-all.mjs`：33 套件 / **500** 条断言（最终两轮全绿）。
+- 客户级实测：固定域名打开、消息流式、FAQ 读文件、写 `answer.txt`/`ticket-001.md`、
+  刷新恢复、390 宽、并发标签页、端口冲突横幅与 22s 内接管、面板 401 明示、真实状态 sha256 复原。
+
+## 0.6.0 — 2026-12-04（M1 健壮性 + 陌生用户验收）
+
+### 新增
+- `GET /api/access/health`：一次拿到 `gateway`（host/port/listening/portPolicy）、`target`、`tunnel`、
+  `worker`、`health`、`sync`、`stats`；缺 `x-dsh-panel` 头返回 401，面板与排障脚本共用同一个事实来源。
+- `GET /api/access/self`：实例自述 `{plugin,instanceId,pid,startedAt,version,listening}`，不需要面板头，
+  用来判断「占着这个端口的是不是我自己」。
+- `lib/tunnel-sync.js`：隧道地址漂移自动同步 KV。5 s 一轮读 `primary.txt`，值变了且形如 `http(s)://`
+  才 PUT；同值不重复写（去重以 `kv-sync.json` 的 value+ok 为准，失败保留重试）；cf 三件套
+  （`cf-token.txt` / `cf-account.txt` / `cf-kv.txt`）缺一即视为「未配置」，一个请求都不发；
+  成功/失败都落 `kv-sync.json`，失败时 cf-fixed 卡片 note 追加「Worker 指向的隧道已失效，正在重试同步」。
+- 4 个离线验收脚本（共 68 条断言，全部自建临时状态目录、零外连、跑完不留进程/端口）：
+  `scripts/verify-port-conflict.mjs`（17）、`scripts/verify-health.mjs`（15）、
+  `scripts/verify-tunnel-drift.mjs`（15）、`scripts/verify-user-journey.mjs`（21）。
+- `docs/device-matrix.md`：iOS Safari / iOS 主屏幕（PWA）/ Android Chrome / iPad / 桌面浏览器的设备矩阵与已知差异。
+- `docs/troubleshooting.md`：按「现象 → 原因 → 命令」排查端口冲突、网关未就绪、隧道漂移、Worker 502、429、cert.pem。
+- `docs/images/`：5 张面板截图（`01-panel` / `02-cf-expand` / `03-relay-tools` / `04-mobile` / `05-channels`）。
+
+### 变更
+- 端口冲突从「报错退出」改成「让位 + 退避」：绑端口前先探 `/api/access/self`，区分
+  `occupied-by-self` / `occupied-foreign`（自己人不强杀、不强占）；退避
+  `[1.2,2,3,5,8,13,20,30,45,60]s` 等比放长（前 9 次累计 127.2 s ≥ 120 s 窗口，之后按 60 s 继续，永不放弃）。
+  `start()` 立即返回、重试在后台跑；`/api/access/health` 的 `gateway.portPolicy` 如实暴露
+  `state/attempts/nextRetryAt/occupant/windowMs`。
+- 15 s 健康自检自愈：判据一律用 `server.listening` / `relayServer.listening`（优雅 `close()` 不触发 error
+  事件，只看错误事件会漏），主端口与中转端口掉线走同一条单飞 `rebind()`；`stop()` 会清干净三个新定时器。
+- 面板：全基址失败不再把 `Failed to fetch` 摊给用户，统一改「网关未就绪，正在重试…」+ 3 s 自动重试
+  （最多 40 次），超限显示「网关未就绪，请重启 DSH」；`portPolicy.state !== 'ok'` 时标题之前显示
+  「网关重试中（第 N 次）」；隧道失效提示在终态也一直可见。
+- 新增配置键：`gateway.portPolicy`、`gateway.healthMs`、`routes.worker.syncMs`
+  （对应 `DSH_WEB_REMOTE_PORT_RETRY_BASE_MS` / `DSH_WEB_REMOTE_HEALTH_MS` / `DSH_WEB_REMOTE_SYNC_MS`）。
+- `package.json`：version 0.5.0 → 0.6.0；`private` 改 `false`（准备发布）；`files` 补 `assets`
+  （`assets/icon-180.png` 必须进包，市场条目与 README 都指向它）；description 改成 README 的四通道口径。
+- `files` 收成显式白名单：`docs/*.md` + `docs/images/*.png`（e2e 跑测留档 `docs/images/e2e/`
+  只留在仓库，不进包）、`scripts/*.mjs`（开发期一次性 `.cjs`/`.ps1` 改写器不进包）。
+  `test/legacy/` 的退役 selftest 与 26 个一次性调试脚本同样不进包；
+  tarball 从 5.1 MB / 245 文件降到 **1.0 MB / 103 文件**，包内必需项不变。
+
+### 修复
+- Windows 上端口被占（`EADDRINUSE`）导致整个插件启动失败：现在不抛错，退避重试期间面板照常可用。
+- 隧道地址漂移后 Worker 回 502，以前得手跑 `scripts/cf-sync.mjs`：现在自动同步，失败也会在卡片上明说。
+
+> 注：0.5.0 的 p11 内容（`lib/install.js` 安装引导 / `lib/deploy.js` 一键部署）此前未发版，仍在下方
+> 「未发布」段，随 0.6.0 一起首发。
+
 ## 未发布（p11：安装引导 + 一键部署 → 交付网址）
 
 ### 新增

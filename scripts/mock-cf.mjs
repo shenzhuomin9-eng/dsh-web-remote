@@ -23,8 +23,12 @@ const server = http.createServer((req, res) => {
     if (kvPut) { state.values[decodeURIComponent(kvPut[1])] = body; return send(200, { success: true }); }
     if (req.url === "/accounts/acc123/workers/scripts/dsh-relay" && req.method === "PUT") { state.deployed = true; return send(200, { success: true, result: {} }); }
     if (req.url === "/accounts/acc123/workers/scripts/dsh-relay/subdomain" && req.method === "POST") { state.subdomain = true; return send(200, { success: true, result: { enabled: true } }); }
-    if (req.url === "/accounts/acc123/workers/subdomain" && req.method === "GET") return send(200, { success: true, result: { subdomain: "acctzone" } });
+    if (req.url === "/accounts/acc123/workers/subdomain" && req.method === "GET") return send(200, { success: true, result: { subdomain: "acctexample" } });
     send(404, { success: false, errors: [{ code: 7000, message: "no route " + req.url }] });
   });
 });
-server.listen(41903, "127.0.0.1", () => console.log("MOCK_READY 41903"));
+// 端口可被 MOCK_CF_PORT 覆盖：41903 被别的套件占着时，调用方换一个空闲口，
+// 而不是静默连到别人的 mock 上读状态（那样 PUT 计数与旧值都是别人的，必然假红）。
+// MOCK_CF_PORT=0 → 让系统分配一个空闲端口（首选，绝不可能撞车）；不带这个变量时仍默认 41903（verify-cf 等旧调用方）。
+const PORT = process.env.MOCK_CF_PORT === undefined ? 41903 : Number(process.env.MOCK_CF_PORT);
+server.listen(PORT, "127.0.0.1", () => console.log("MOCK_READY " + server.address().port));

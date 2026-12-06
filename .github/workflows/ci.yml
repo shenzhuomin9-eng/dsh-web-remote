@@ -6,6 +6,11 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # 非 Windows 上不起跑预检（netstat/taskkill 不可用），但绝不许静默当成「端口空闲」：
+    # 脚本会打印 `SKIP: 非 Windows，跳过端口预检（netstat/taskkill 不可用）`（verify-eng 在 t13 落地）。
+    # VERIFY_NO_KILL=1 保证 CI 上不杀别人的进程；真撞端口就红，不猜。
+    env:
+      VERIFY_NO_KILL: '1'
     strategy:
       matrix:
         node: [20, 22]
@@ -14,12 +19,68 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      - run: node --check lib/index.js && node --check lib/gateway.js && node --check lib/cards.js && node --check client/index.js
-      - run: node scripts/verify-contract.mjs
-      - run: node scripts/verify-package.mjs
-      - run: node scripts/verify-cards.mjs
-      - run: node scripts/verify-cards-ui.mjs
-      - run: node scripts/verify-cards-click.mjs
-      - run: node scripts/verify-cf.mjs
-      - run: node scripts/verify-cred.mjs
-      - run: node scripts/verify-marketplace.mjs
+      - name: 语法检查
+        run: node --check lib/index.js && node --check lib/gateway.js && node --check lib/cards.js && node --check lib/tunnel-sync.js && node --check client/index.js
+      # 机器闸：扫「将来会进包的文件」有没有真实凭据 / 真实环境地址。单独一步，失败时一眼看出是安全闸而不是某套件。
+      # 历史事故：真实 access key 曾出现在 preview.html（生成器读了真实状态目录）—— 那道闸就是为此补的。
+      - name: 密钥闸（进包文件）
+        run: node scripts/check-no-secrets.mjs
+      # 第二个面：GitHub 发布的是**整个仓库**，不是 npm 包。排除出包 ≠ 安全 ——
+      # 真事故就是 scripts/gw-standalone.mjs 被 files 白名单排除、默认模式扫不到，而它里面写死着真钥匙。
+      # 这一步扫 git ls-files + 未跟踪未忽略文件（= git add -A 的发布面）；命中即 exit 1，
+      # 没有任何「一次性脚本可以例外」—— 说白了，`--tracked` 里出现的真值必须脱敏或删掉。
+      - name: 密钥闸（git 发布面 --tracked）
+        run: node scripts/check-no-secrets.mjs --tracked
+      # 覆盖口径 = `ls scripts/verify-*.mjs`（当前 27 个），用 glob 循环而不是 27 行清单：
+      # 新加的 verify-*.mjs 自动进 CI，不会再出现「写了套件没人守」。
+      # 已退役脚本都在 test/legacy/ 下，这里只扫 scripts/，所以永远不会被跑到。
+      # 逐个打印脚本名 + 它自己的 SUMMARY；任一失败即整步失败，但仍把剩下全跑完再汇总。
+      - name: verify 全量（scripts/verify-*.mjs，逐个打印脚本名与 SUMMARY）
+        shell: bash
+        run: |
+          set -u
+          total=0
+          failed=0
+          failed_list=""
+          for f in scripts/verify-*.mjs; do
+            total=$((total + 1))
+            echo "::group::▶ $f"
+            node "$f"
+            code=$?
+            echo "::endgroup::"
+            if [ "$code" -ne 0 ]; then
+              echo "::error file=$f::exit=$code"
+              failed=$((failed + 1))
+              failed_list="$failed_list $f"
+            fi
+          done
+          echo "覆盖 $total 个套件，失败 $failed 个${failed_list:+：$failed_list}"
+          [ "$failed" -eq 0 ]
+  # M1 健壮性套件的主场：这几个脚本的端口预检依赖 Windows 原语
+  # （netstat -ano / powershell 读命令行 / taskkill 清自家残留），
+  # 在 ubuntu 上只能打 SKIP。这里再跑一遍 win32 真环境，保证「端口冲突让位 / 健康自愈 /
+  # 隧道漂移 / 陌生用户旅程」不是只在某台机器上绿。
+  # verify-headers 含真 curl 探测（本机回环 + Host 头），Windows 路径更接近真实用户机器。
+  # verify-faults 带 FAULTS_STRICT=1 作为**发布闸门**：默认模式下已知缺陷记 XFAIL 不计入退出码，
+  # strict 模式下一条都不许 XFAIL（46/46 必须全过）。
+  robustness-windows:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node --check lib/tunnel-sync.js
+      - run: node scripts/verify-port-conflict.mjs
+      - run: node scripts/verify-health.mjs
+      - run: node scripts/verify-tunnel-drift.mjs
+      - run: node scripts/verify-user-journey.mjs
+      - name: verify-headers（真 curl 探测，最接近真实用户机器）
+        run: node scripts/verify-headers.mjs
+      - name: verify-faults（发布闸门：不许有 XFAIL）
+        run: node scripts/verify-faults.mjs
+        env:
+          FAULTS_STRICT: '1'

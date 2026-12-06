@@ -28,6 +28,10 @@
 | `config.plugin.singleInstance` | `true` | boolean | 单实例守卫：端口被同插件旧进程占用时接管而非报错 |
 | `config.gateway.host` | `127.0.0.1` | string | 网关本机监听地址，**默认只本机** |
 | `config.gateway.port` | `41790` | 1–65535 | 网关端口；与既有 `mobile-web-gateway` 的 40790/40791 错开，避免抢端口 |
+| `config.gateway.portPolicy.retryBaseMs` | `1200` | 100–60000 | 端口被占时的退避基数：整条序列 `[1.2s,2s,3s,5s,8s,13s,20s,30s,45s,60s,…]` 等比缩放（环境变量 `DSH_WEB_REMOTE_PORT_RETRY_BASE_MS` 可临时覆盖，验收脚本用它缩到毫秒级） |
+| `config.gateway.portPolicy.retryWindowMs` | `120000` | 60000–3600000 | 累计重试窗口：默认序列前 9 次合计 187.2s，覆盖 NFR-1 要求的 ≥120s；窗口之后仍不放弃重试 |
+| `config.gateway.portPolicy.selfProbeTimeoutMs` | `600` | 100–10000 | 绑端口前探 `/api/access/self` 的超时；据此区分「自身旧实例」与「外部进程」（环境变量 `DSH_WEB_REMOTE_SELF_PROBE_MS`） |
+| `config.gateway.healthMs` | `15000` | 200–600000 | 健康自检周期：`server.listening` 或中转端口掉线即单飞重绑（环境变量 `DSH_WEB_REMOTE_HEALTH_MS`） |
 | `config.dsh.host` | `127.0.0.1` | string | 上游 DSH Web Host 地址 |
 | `config.dsh.port` | `null` | number\|null | `null` = 自动发现；写死则跳过 netstat |
 | `config.dsh.probePath` | `/` | string | 端口发现时用现签 cookie 探这个路径，200 才算找到 |
@@ -81,6 +85,7 @@
 | `config.routes.worker.enabled` | `false` | boolean | Cloudflare Worker 固定域名（302 → 当前隧道） |
 | `config.routes.worker.accountId` | `''` | string | 留空则登录后自动取第一个账号 |
 | `config.routes.worker.scriptName` | `'dsh-relay'` | string | Worker 脚本名 |
+| `config.routes.worker.syncMs` | `5000` | 500–600000 | 隧道地址漂移自动同步周期：每周期读 `primary.txt`，值变了且已配置 Cloudflare 就 PUT KV `primary`（环境变量 `DSH_WEB_REMOTE_SYNC_MS`）；同值不重复写 |
 
 > 自定义线路用 `config.routes.<你的id>`（如 `custom`）：`routes` 是唯一允许出现未知键的分组，其余分组出现未知名即 `CFG_UNKNOWN_KEY`。
 
@@ -308,6 +313,14 @@
 | `DSH_ACCESS_KEY_FILE` | `access.key` 的来源文件 | 默认 `$DSH_HOME/dsh-web-remote/secret.json` |
 | `DSH_ACCESS_ROUTES` | `routes.*.enabled` | 逗号分隔白名单，如 `lan,tailnet-direct`；只开启列出的线路 |
 | `DSH_ACCESS_CONFIG` | 整份配置 | 指向另一个 `config.json`，便于测试 |
+| `DSH_WEB_REMOTE_PORT_RETRY_BASE_MS` | `gateway.portPolicy.retryBaseMs` | 端口退避基数（默认 1200）；验收脚本缩到 10 来观察整条退避曲线 |
+| `DSH_WEB_REMOTE_PORT_RETRY_WINDOW_MS` | `gateway.portPolicy.retryWindowMs` | 累计重试窗口（默认 120000） |
+| `DSH_WEB_REMOTE_SELF_PROBE_MS` | `gateway.portPolicy.selfProbeTimeoutMs` | 绑端口前 `/api/access/self` 探测超时（默认 600） |
+| `DSH_WEB_REMOTE_HEALTH_MS` | `gateway.healthMs` | 健康自检周期（默认 15000）；自愈验收缩到 200 |
+| `DSH_WEB_REMOTE_SYNC_MS` | `routes.worker.syncMs` | 隧道漂移同步周期（默认 5000） |
+| `DSH_WEB_REMOTE_STATE` | 状态目录 | 测试隔离用：指到临时目录，绝不碰真实状态目录里的 `cf-token.txt` / `worker-domain.txt` |
+| `DSH_WEB_REMOTE_LEGACY_TUNNEL_DIRS` | 隧道 legacy 目录（非配置键） | 隧道地址的唯一解析入口 `resolvePrimary()` 默认只读状态目录；老布局（如把 `primary.txt` 放在 `D:/dsh-home/cf-relay`）用这个变量显式补上，分号/逗号分隔。置空 = 不读任何外部目录 |
+| `CF_WORKER_DIR` | Worker 源码目录（非配置键） | 兼容老部署：优先用这个目录里的 `worker.js`；不设或里面没有文件时，默认用仓库自带的 `lib/cf-worker.js`（npm 安装/别人 clone 都有），最后才回落到 `D:/dsh-home/cf-relay` |
 
 环境变量只覆盖已声明的键；未知变量按 `CFG_UNKNOWN_KEY` 记 `warn` 但不中断启动。
 
@@ -318,10 +331,19 @@
 | 文件 | 权限 | 内容 |
 |---|---|---|
 | `dsh-web-remote/secret.json` | `0600`（Windows 用当前用户 ACL） | `{ "accessKey": "...", "handoffSecret": "...", "version": 1 }` |
-| `dsh-web-remote/state.json` | `0600` | 线路最近地址、子进程 pid、上次探测结果 |
+| `dsh-web-remote/state.json` | `0600` | 实例 id（`instanceId`，用于认出「端口被自己的旧实例占着」）、线路最近地址、上次探测结果 |
+| `dsh-web-remote/kv-sync.json` | `0600` | 隧道漂移同步结果 `{ value, at, ok, error }`：面板「Worker 指向的隧道已失效」提示与 `/api/access/health` 的 `sync` 段都读它 |
+| `dsh-web-remote/cf-child.json` | `0600` | 本插件自己 spawn 的 cloudflared pid 名单；`cf-stop` 只按它停进程，绝不再按进程名广域结束 |
+| `dsh-web-remote/cf-account.txt` / `cf-kv.txt` | `0600` | 部署 Worker 时写入的 Account ID 与 KV namespace id；与 `cf-token.txt` 一起构成「已配置 Cloudflare」，缺任意一个就不做隧道同步（零网络请求） |
 | `dsh-web-remote/access.log` | `0600` | 访问行（`out=<bytes> cache=<hit|fresh|swr|poll|304>`）、WS close 行、`STATS` 行 |
 
 硬性要求：钥匙、`handoffSecret`、`routes.frp.token` 只在本地生成与保存，进日志一律打码成 `***`，任何 API 返回都做同样处理。
+
+### 5.1 Cloudflare Worker 源码
+
+Worker 源码是包内文件 `lib/cf-worker.js`（约 2.6 KB，含注释），部署时由 `workerSource()` 按 `import.meta.url` 解析读取，
+因此「npm 安装 / 别人 clone」的机器也能直接用「配置 Worker」，不依赖任何本机绝对路径。
+老部署可用 `CF_WORKER_DIR` 指向自选目录里同名的 `worker.js`；两者都缺时才回落到 `D:/dsh-home/cf-relay`。
 
 ## 6. 校验规则与错误码
 

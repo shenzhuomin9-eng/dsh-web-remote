@@ -42,7 +42,8 @@ function connectable(port, timeoutMs) {
 function call(port, method, pathname, options) {
   const opts = options || {}
   return new Promise(function (resolve, reject) {
-    const headers = Object.assign({}, opts.headers)
+    // t18：面板管理面统一要 x-dsh-panel:1（无头 401）；需要测「无头」时显式传 {'x-dsh-panel': ''} 覆盖
+    const headers = Object.assign({ 'x-dsh-panel': '1' }, opts.headers)
     if (opts.cookie) headers.cookie = opts.cookie
     const payload = opts.body === undefined ? null : (typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body))
     if (payload !== null) headers['content-length'] = String(Buffer.byteLength(payload))
@@ -198,6 +199,24 @@ await check('开关后触发探测：开启 custom 后卡片 reachable=true 且�
   if (res.json.route.reachable !== true) throw new Error('route=' + JSON.stringify(res.json.route))
   if (typeof res.json.route.latencyMs !== 'number') throw new Error('latencyMs 不是数字：' + res.json.route.latencyMs)
   return 'reachable + ' + res.json.route.latencyMs + 'ms'
+})
+
+// t18：面板管理面鉴权回归（无头 401 结构化 / 带头 200 / 非回环 Origin 也拒）
+await check('/api/access/routes 缺 x-dsh-panel 时返回 401 且是结构化 PANEL_UNAUTHORIZED', async function () {
+  const res = await call(gwPort, 'GET', '/api/access/routes', { headers: { 'x-dsh-panel': '' } })
+  if (res.status !== 401) throw new Error('status=' + res.status)
+  if (!res.json || res.json.code !== 'PANEL_UNAUTHORIZED') throw new Error('body=' + String(res.text).slice(0, 120))
+  return '401 ' + res.json.code
+})
+await check('/api/access/routes 带 x-dsh-panel 时正常 200', async function () {
+  const res = await call(gwPort, 'GET', '/api/access/routes')
+  if (res.status !== 200) throw new Error('status=' + res.status + ' body=' + String(res.text).slice(0, 100))
+  return 'len=' + res.text.length
+})
+await check('/api/access/routes 带面板头但 Origin 非回环仍返回 401', async function () {
+  const res = await call(gwPort, 'GET', '/api/access/routes', { headers: { origin: 'https://evil.example' } })
+  if (res.status !== 401) throw new Error('status=' + res.status)
+  return '401'
 })
 
 await instance.stop()

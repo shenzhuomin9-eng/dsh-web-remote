@@ -2,7 +2,7 @@ import fs from "node:fs";
 import crypto from "node:crypto";
 import zlib from "node:zlib";
 
-const BASE = "https://desktop-79mmd3o.tail203bf5.ts.net";
+const BASE = "https://demo-node.tailnet-example.ts.net";
 const html = fs.readFileSync("C:/tmp/d1.html", "utf8").length ? fs.readFileSync("C:/tmp/d1.html", "utf8") : "";
 console.log("html len", html.length);
 console.log("has integrity=", /integrity=/.test(html));

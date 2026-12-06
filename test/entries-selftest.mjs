@@ -47,7 +47,8 @@ async function waitUntil(test, ms, label) {
 function request(port, method, pathname, options) {
   const opts = options || {}
   return new Promise(function (resolve, reject) {
-    const headers = Object.assign({}, opts.headers)
+    // 面板口要求 x-dsh-panel:1（面板前端同样发这个头）；opts.headers 里显式给了就尊重它
+    const headers = Object.assign({ 'x-dsh-panel': '1' }, opts.headers)
     if (opts.cookie) headers.cookie = opts.cookie
     const req = http.request({ host: '127.0.0.1', port, method, path: pathname, headers }, function (res) {
       const chunks = []

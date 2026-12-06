@@ -1,13 +1,18 @@
 import fs from "node:fs";
+import path from "node:path";
 import vm from "node:vm";
+import { fileURLToPath } from "node:url";
 import { createAccessConsole } from "../lib/index.js";
 
 const inst = createAccessConsole({ plugin: { logLevel: "error", singleInstance: false }, gateway: { host: "127.0.0.1", port: 41809 }, access: { key: "k-1234567890abcdef1234567890abcd" } });
 await inst.start(); await inst.ready;
-const payload = await (await fetch("http://127.0.0.1:41809/api/access/bootstrap")).json();
+// 面板口从 t18 起要求 x-dsh-panel:1（面板前端同样发这个头）
+const payload = await (await fetch("http://127.0.0.1:41809/api/access/bootstrap", { headers: { "x-dsh-panel": "1" } })).json();
 await inst.stop();
 
-const src = fs.readFileSync("../client/index.js", "utf8");
+// 路径按本文件定位（以前写 "../client/index.js" 是相对 cwd，从仓库根跑就 ENOENT）
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const src = fs.readFileSync(path.join(HERE, "..", "client", "index.js"), "utf8");
 const captured = {};
 const fakeReact = {
   createElement: (type, props, ...kids) => ({ type, props: props || {}, kids: kids.flat().filter(Boolean) }),
@@ -25,14 +30,20 @@ const ctx = {
 vm.createContext(ctx);
 vm.runInContext(src, ctx);
 const mod = captured.def.factory(ctx.require);
-const flat = JSON.stringify(mod.SectionShell());
+// 面板现在没有 SectionShell 这种导出（旧版的三步向导 + 二维码形态已下线），
+// 改成走真实契约：apply() 往 settings.section 注册一个组件，再用一帧成片渲染看骨架。
+const registered = [];
+mod.apply({ slots: { inject: (n, fn) => fn(), register: (desc, comp) => { registered.push({ desc: desc, comp: comp }); return () => {} } } });
+const reg = registered[0] || {};
+const state = { loading: false, cards: [], err: '', copying: '', open: '', fields: {}, folding: {}, msgs: {}, needAccount: {}, lat: {}, offline: 0, gateway: null, health: null, tool: {} };
+fakeReact.useState = () => [state, () => {}];
+const flat = JSON.stringify(typeof reg.comp === 'function' ? reg.comp() : {});
 console.log(JSON.stringify({
-  ready: payload.ready,
-  link: payload.link && payload.link.primary,
-  hasLink: flat.includes("https://desktop-79mmd3o.tail203bf5.ts.net/"),
-  hasThreeSteps: ["Tailscale", "公网入口", "移动端适配"].every((t) => flat.includes(t)),
-  hasCopyBtn: flat.includes("复制链接"),
-  noQr: !flat.includes("二维码"),
-  exportsOk: typeof mod.apply === "function" && mod.name === "dsh-web-remote",
+  bootstrapOk: Boolean(payload && typeof payload === 'object'),
+  registeredSection: Boolean(reg.desc) && reg.desc.name === 'settings.section' && reg.desc.order === 23,
+  labelIsRemoteAccess: Boolean(reg.desc) && typeof reg.desc.label === 'function' && /远程访问/.test(reg.desc.label()),
+  exportsOk: typeof mod.apply === 'function' && mod.name === 'dsh-web-remote',
+  rendersTitle: flat.indexOf('web remote') >= 0,
+  noQr: flat.indexOf('二维码') < 0,
 }));
 process.exit(0);

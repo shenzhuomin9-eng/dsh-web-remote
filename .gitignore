@@ -9,6 +9,11 @@ state.json
 # 本地凭据（放在项目里方便取用，但绝不入库）
 .secrets/
 
+# 团队协作运行期状态（.agent-teams/ 下的 team.json / inbox/*.jsonl 里
+# 会引用真实环境片段：access key、worker 子域、tailnet 主机名、局域网 IP。
+# 它不是项目内容，`git add -A` 时绝不能被带进首次提交）
+.agent-teams/
+
 # 通道运行期状态（绝不入库）
 access-key.txt
 cf-token.txt

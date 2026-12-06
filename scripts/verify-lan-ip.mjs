@@ -41,7 +41,8 @@ function freePort() {
 function call(port, method, pathname, options) {
   const opts = options || {}
   return new Promise(function (resolve, reject) {
-    const headers = Object.assign({}, opts.headers)
+    // 面板口（entries/cards/…）信任规则要求 x-dsh-panel:1；opts.headers 显式给了就尊重它
+    const headers = Object.assign({ 'x-dsh-panel': '1' }, opts.headers)
     if (opts.cookie) headers.cookie = opts.cookie
     const req = http.request({ host: '127.0.0.1', port: port, method: method, path: pathname, headers: headers }, function (res) {
       const chunks = []
@@ -64,7 +65,7 @@ function iface(address, options) {
 // 真机上的典型形态：Tailscale 100.x + 以太网 192.168.x + WSL 虚拟网卡
 const REAL_LIKE = {
   'Tailscale': [iface('100.70.141.25', { netmask: '255.192.0.0' })],
-  '以太网 2': [iface('192.168.76.75'), iface('fe80::1', { family: 'IPv6' })],
+  '以太网 2': [iface('192.168.1.11'), iface('fe80::1', { family: 'IPv6' })],
   'Loopback Pseudo-Interface 1': [iface('127.0.0.1', { internal: true })],
   'vEthernet (WSL (Hyper-V firewall))': [iface('172.23.16.1')],
   'VMware Network Adapter VMnet8': [iface('192.168.220.1')],
@@ -80,20 +81,20 @@ await check('RFC1918 / CGNAT 边界判定', async function () {
   for (const [ip, expected] of cases) {
     if (isRfc1918(ip) !== expected) throw new Error(ip + ' rfc1918=' + isRfc1918(ip))
   }
-  const cgnat = [['100.63.255.255', false], ['100.64.0.1', true], ['100.127.255.255', true], ['100.128.0.1', false], ['192.168.76.75', false]]
+  const cgnat = [['100.63.255.255', false], ['100.64.0.1', true], ['100.127.255.255', true], ['100.128.0.1', false], ['192.168.1.11', false]]
   for (const [ip, expected] of cgnat) {
     if (isCgnat(ip) !== expected) throw new Error(ip + ' cgnat=' + isCgnat(ip))
   }
   return cases.length + '+' + cgnat.length + ' 条边界全对'
 })
 
-await check('同时有 100.x 与 192.168.76.75 → 必须选后者（F4 核心用例）', async function () {
+await check('同时有 100.x 与 192.168.1.11 → 必须选后者（F4 核心用例）', async function () {
   const picked = selectLanAddress({ interfaces: REAL_LIKE, defaultIfaces: new Set(), env: {} })
-  if (picked.ip !== '192.168.76.75') throw new Error('选中 ' + picked.ip + '（iface=' + picked.iface + '）')
+  if (picked.ip !== '192.168.1.11') throw new Error('选中 ' + picked.ip + '（iface=' + picked.iface + '）')
   if (picked.iface !== '以太网 2') throw new Error('iface=' + picked.iface)
   const cgnatRejected = picked.rejected.find(function (item) { return item.ip === '100.70.141.25' })
   if (!cgnatRejected || cgnatRejected.reason !== 'cgnat') throw new Error('100.x 没被标成 cgnat：' + JSON.stringify(cgnatRejected))
-  return 'ip=192.168.76.75 via ' + picked.iface + '，100.x 记 cgnat'
+  return 'ip=192.168.1.11 via ' + picked.iface + '，100.x 记 cgnat'
 })
 
 await check('虚拟网卡全部排除（VMware / WSL / utun / Loopback）', async function () {
@@ -105,8 +106,8 @@ await check('虚拟网卡全部排除（VMware / WSL / utun / Loopback）', asyn
   if (reasons['10.9.0.2'] !== 'virtual') throw new Error('utun 没被排除：' + reasons['10.9.0.2'])
   if (reasons['127.0.0.1'] !== 'internal') throw new Error('loopback 没被排除：' + reasons['127.0.0.1'])
   const acceptedIps = picked.accepted.map(function (item) { return item.ip })
-  if (acceptedIps.length !== 1 || acceptedIps[0] !== '192.168.76.75') throw new Error('accepted=' + acceptedIps.join(','))
-  return 'accepted 只剩 192.168.76.75，其余按 virtual/internal 记录'
+  if (acceptedIps.length !== 1 || acceptedIps[0] !== '192.168.1.11') throw new Error('accepted=' + acceptedIps.join(','))
+  return 'accepted 只剩 192.168.1.11，其余按 virtual/internal 记录'
 })
 
 await check('只有 100.x → available:false 的语义：ip=null + onlyCgnat + 人话 hint', async function () {
@@ -119,9 +120,9 @@ await check('只有 100.x → available:false 的语义：ip=null + onlyCgnat + 
 
 await check('env 覆盖优先（' + LAN_ENV + '）', async function () {
   const env = {}
-  env[LAN_ENV] = '192.168.76.75'
+  env[LAN_ENV] = '192.168.1.11'
   const a = selectLanAddress({ interfaces: { 'Tailscale': [iface('100.70.141.25')] }, defaultIfaces: new Set(), env })
-  if (a.ip !== '192.168.76.75' || a.source !== 'env') throw new Error('env 没生效：' + JSON.stringify({ ip: a.ip, source: a.source }))
+  if (a.ip !== '192.168.1.11' || a.source !== 'env') throw new Error('env 没生效：' + JSON.stringify({ ip: a.ip, source: a.source }))
   const odd = {}
   odd[LAN_ENV] = '10.123.4.5'
   const b = selectLanAddress({ interfaces: REAL_LIKE, defaultIfaces: new Set(), env: odd })
@@ -137,7 +138,7 @@ await check('排序：默认路由优先 → Ethernet > Wi-Fi → 名称稳定',
   const interfaces = {
     'Wi-Fi': [iface('192.168.1.10')],
     'Ethernet 3': [iface('192.168.1.20')],
-    '以太网 2': [iface('192.168.76.75')],
+    '以太网 2': [iface('192.168.1.11')],
   }
   const noDefault = selectLanAddress({ interfaces: interfaces, defaultIfaces: new Set(), env: {} })
   // 两条都是 Ethernet，类型并列 → 按名称字典序，只要求「稳定 + 不是 Wi-Fi」
@@ -151,8 +152,8 @@ await check('排序：默认路由优先 → Ethernet > Wi-Fi → 名称稳定',
 })
 
 await check('默认路由解析：win32 / linux / darwin 三种输出', async function () {
-  const interfaces = { '以太网 2': [iface('192.168.76.75')], 'eth0': [iface('192.168.1.9')], 'en0': [iface('192.168.1.10')] }
-  const win = parseDefaultRoute('          0.0.0.0          0.0.0.0     192.168.76.1    192.168.76.75     35', 'win32', interfaces)
+  const interfaces = { '以太网 2': [iface('192.168.1.11')], 'eth0': [iface('192.168.1.9')], 'en0': [iface('192.168.1.10')] }
+  const win = parseDefaultRoute('          0.0.0.0          0.0.0.0     192.168.1.1    192.168.1.11     35', 'win32', interfaces)
   if (!win.has('以太网 2')) throw new Error('win32 解析失败：' + JSON.stringify(Array.from(win)))
   const linux = parseDefaultRoute('default via 192.168.1.1 dev eth0 proto dhcp metric 100', 'linux', interfaces)
   if (!linux.has('eth0')) throw new Error('linux 解析失败')

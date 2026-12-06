@@ -3,6 +3,7 @@
 // 打包自检（p4）：元数据齐全、入口文件存在、files[] 覆盖运行期文件、host/client 双挂载、开源文档齐备。
 // 只读：不写盘、不 spawn、不监听端口（仅 import lib/index.js 读常量）。
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -77,6 +78,32 @@ await check('PLUGIN_VERSION 与 package.json 同步', async function () {
   assert(mod.PLUGIN_ID === pkg.name, 'PLUGIN_ID=' + mod.PLUGIN_ID + ' ≠ name=' + pkg.name)
   assert(mod.PLUGIN_VERSION === pkg.version, 'PLUGIN_VERSION=' + mod.PLUGIN_VERSION + ' ≠ package=' + pkg.version)
   return 'v' + mod.PLUGIN_VERSION + ' / ' + mod.PLUGIN_ID
+})
+
+// P1：Worker 源码必须在包里，且 workerSource() 不依赖任何外部目录
+await check('包内自带 Cloudflare Worker 源码（workerSource 不依赖外部目录）', async function () {
+  const rel = 'lib/cf-worker.js'
+  assert(exists(rel), '缺 ' + rel + '：装到别人机器上点「配置 Worker」会 ENOENT，固定域名整条链路废掉')
+  const bytes = fs.statSync(path.join(root, rel)).size
+  assert(bytes >= 500, rel + ' 太小: ' + bytes + 'B')
+  const files = pkg.files || []
+  assert(files.indexOf('lib') !== -1 || files.some(function (f) { return String(f).indexOf('lib/cf-worker') === 0 }), 'files[] 没覆盖 lib/cf-worker.js')
+  const mod = await import(pathToFileURL(path.join(root, 'lib/worker-deploy.js')).href)
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'wr-empty-worker-'))
+  const prev = process.env.CF_WORKER_DIR
+  process.env.CF_WORKER_DIR = empty
+  try {
+    const code = mod.workerSource()
+    assert(code.length >= 500, 'workerSource() 内容过短: ' + code.length + 'B')
+    assert(/export default/.test(code) && /async fetch|fetch\(/.test(code), 'workerSource() 不像 Cloudflare Worker 脚本（缺 export default / fetch）')
+    const resolved = mod.workerSourcePath()
+    assert(/cf-worker\.js$/.test(resolved), 'CF_WORKER_DIR 指向空目录时应回落到仓库自带源码，实际: ' + resolved)
+    return bytes + 'B / resolved=' + path.basename(resolved)
+  } finally {
+    if (prev === undefined) delete process.env.CF_WORKER_DIR
+    else process.env.CF_WORKER_DIR = prev
+    try { fs.rmSync(empty, { recursive: true, force: true }) } catch (e) {}
+  }
 })
 
 await check('三平台守护生成器存在且三平台都描述得出来', async function () {

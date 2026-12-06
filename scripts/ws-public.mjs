@@ -1,5 +1,5 @@
 import https from "node:https";
-const HOST = "desktop-79mmd3o.tail203bf5.ts.net";
+const HOST = "demo-node.tailnet-example.ts.net";
 const IP = "208.111.35.209";
 function ws(path) {
   return new Promise((resolve) => {

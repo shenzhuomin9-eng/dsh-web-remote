@@ -222,6 +222,25 @@ check('cordis.patch.yml 与 DEFAULT_CONFIG 逐键一致', () => {
   return 'keys=' + expected.length
 })
 
+// ---------- 2.5 响应框架头（RFC 7230 §3.3.2 回归位） ----------
+check('响应头不得同时带 transfer-encoding 与 content-length（改写 body 必须走工具函数）', () => {
+  const src = readFileSync(join(root, 'lib/gateway.js'), 'utf8')
+  // 1) 三个工具函数必须在：dropHeader / setKnownLength / keepChunked
+  for (const name of ['function dropHeader(', 'function setKnownLength(', 'function keepChunked(']) {
+    assert(src.indexOf(name) >= 0, '缺工具函数 ' + name + '（改写 body 只能经由它设框架头）')
+  }
+  // 2) 不允许再手写「删某个头」：大小写不敏感必须由 dropHeader 处理
+  const banned = [
+    /delete\s+(?:headers|out|h2)\[['"]transfer-encoding['"]\]/,
+    /delete\s+(?:headers|out|h2)\[['"]content-length['"]\]/,
+  ]
+  for (const re of banned) assert(!re.test(src), '出现手写框架头删除（应改用 dropHeader）：' + re)
+  // 3) 工具必须真的被改写分支用上（HTML 注入 / 缓存 / gzip 等）
+  const uses = (src.match(/setKnownLength\(|keepChunked\(/g) || []).length
+  assert(uses >= 4, 'setKnownLength/keepChunked 实际使用次数过少: ' + uses)
+  return 'helpers=3 uses=' + uses
+})
+
 // ---------- 3. 文档覆盖 ----------
 check('docs/config-schema.md 覆盖每个标量配置键', () => {
   const doc = readFileSync(join(root, 'docs/config-schema.md'), 'utf8')

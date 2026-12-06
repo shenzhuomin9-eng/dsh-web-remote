@@ -246,8 +246,8 @@ DSH_HOME='D:/dsh-home' node node_modules/dsh-web-remote/lib/index.js --serve
 
 ```
 lan:on:up=true:0.0.0.0:41791 已监听
-tailnet-direct:off:up=false:backend=Running · node=desktop-79mmd3o…
-tailnet-funnel:off:up=false:backend=Running · node=desktop-79mmd3o…
+tailnet-direct:off:up=false:backend=Running · node=demo-node…
+tailnet-funnel:off:up=false:backend=Running · node=demo-node…
 cloudflare:off:up=false:未运行 · 重启后链接会变，需重新扫码
 frp:off:up=false:server / remotePort 未配置 · frpc 未安装
 ```
@@ -277,7 +277,7 @@ frp:off:up=false:server / remotePort 未配置 · frpc 未安装
 
 | id | 级别 | 现象 | 影响 | 建议修复 |
 |---|---|---|---|---|
-| F4 | **P1** | `lan` 线路的入口 URL 选了 **Tailscale 的 100.70.141.25**，而本机真正的同网段地址是 `192.168.76.75`（以太网） | 手机在同一 Wi-Fi（192.168.76.x）扫码会连到 100.x，绝大多数情况打不开 → 直接违背「手机同网段扫码可进」 | 入口 IP 选择按优先级：RFC1918 物理网卡（192.168/10/172.16-31）> 其它，并**排除** 100.64/10（CGNAT）、172.23（WSL）、.137.x 热点；或在面板提供「选择网卡」下拉 |
+| F4 | **P1** | `lan` 线路的入口 URL 选了 **Tailscale 的 100.x.y.z**，而本机真正的同网段地址是 `192.168.1.10`（以太网） | 手机在同一 Wi-Fi（192.168.1.x）扫码会连到 100.x，绝大多数情况打不开 → 直接违背「手机同网段扫码可进」 | 入口 IP 选择按优先级：RFC1918 物理网卡（192.168/10/172.16-31）> 其它，并**排除** 100.64/10（CGNAT）、172.23（WSL）、.137.x 热点；或在面板提供「选择网卡」下拉 |
 ---
 
 ## 附录 A：F1 修复后的复跑输出（t28）

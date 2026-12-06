@@ -47,7 +47,9 @@ async function waitUntil(test, ms, label) {
 function request(port, method, pathname, options) {
   const opts = options || {}
   return new Promise(function (resolve, reject) {
-    const headers = Object.assign({}, opts.headers)
+    // 面板管理面（auth-* 等）从 t27 起要求 x-dsh-panel:1；面板前端本来就这么发。
+    // 要测「无头」时显式传 headers:{'x-dsh-panel':''} 覆盖。
+    const headers = Object.assign({ 'x-dsh-panel': '1' }, opts.headers)
     if (opts.cookie) headers.cookie = opts.cookie
     const body = opts.body ? JSON.stringify(opts.body) : null
     if (body) headers['content-length'] = String(Buffer.byteLength(body))

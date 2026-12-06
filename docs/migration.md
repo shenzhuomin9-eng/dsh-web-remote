@@ -120,7 +120,7 @@ netstat -ano | findstr :41791          # 应看到 0.0.0.0:41791 LISTENING
 
 # 3.2 手机同 Wi-Fi 扫码
 #     设置 → 远程访问 → lan 卡片二维码；或 curl -b /tmp/jar /api/access/entries 取 url
-#     ⚠ 已知缺陷 F4：入口 IP 目前会选 Tailscale 的 100.x（本机应为 192.168.76.75），见 §5
+#     ⚠ 已知缺陷 F4：入口 IP 目前会选 Tailscale 的 100.x（本机应为 192.168.1.10），见 §5
 
 # 3.3 手写网关降级为只读观察（先别杀，观察 1 天）
 #     把它的入口二维码从手机主屏移除，改用插件入口
@@ -152,7 +152,7 @@ schtasks /delete /tn "DSH-AccessConsole" /f
 
 ## 5. 已知问题（迁移时务必看）
 
-- **F4（P1）**：`lan` 入口 IP 选了 Tailscale 的 `100.70.141.25`，而本机同网段地址是 `192.168.76.75`。
+- **F4（P1）**：`lan` 入口 IP 选了 Tailscale 的 `100.x.y.z`，而本机同网段地址是 `192.168.1.10`。
   影响「手机同 Wi-Fi 扫码」这条主路径。修复方向见 `docs/acceptance.md` §8.5；修复前想立刻可用，
   可以把手机连到 Tailscale 用 100.x 入口，或等修复。
 - **F1（P2）**：`files[]` 未含 `test`，npm tarball 安装的副本里 `npm test` 跑不了（目录复制安装不受影响）。
