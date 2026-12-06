@@ -117,7 +117,7 @@
 | `verify-cred.mjs` | 凭据优先级 | 5 |
 | `verify-marketplace.mjs` | 市场提交硬性检查 | 10 |
 
-**合计 506 条断言（33 个套件 = 6 个 `test/*.mjs` + 27 个 `scripts/verify-*.mjs`；以 `node scripts/run-all.mjs` 的总表为准）。**
+**合计 508 条断言（33 个套件 = 6 个 `test/*.mjs` + 27 个 `scripts/verify-*.mjs`；以 `node scripts/run-all.mjs` 的总表为准）。**
 
 ### 5.2 待补的验收门
 
@@ -171,7 +171,7 @@ icon: https://raw.githubusercontent.com/shenzhuomin9-eng/dsh-web-remote/main/ass
 
 ### 6.3 发版检查表
 
-- [x] 全部测试套件绿 —— `node scripts/run-all.mjs`：33 套件 / **506** 条断言 / `TOTAL suites=33 pass=33 fail=0`（数字以总表为准）
+- [x] 全部测试套件绿 —— `node scripts/run-all.mjs`：33 套件 / **508** 条断言 / `TOTAL suites=33 pass=33 fail=0`（数字以总表为准）
 - [x] `private: false`、版本号 `0.6.0`（`package.json` / `lib/index.js` 的 `PLUGIN_VERSION` 同步，`verify-package` 守着）、`files` 白名单已收窄
 - [x] `.gitignore` 覆盖机密与备份目录；另有 `scripts/check-no-secrets.mjs` 扫进包面（全绿，`SUMMARY total=N pass=N fail=0`）
 - [x] CHANGELOG 按版本分节（`## 0.6.0 — 2026-12-04`），版本号与 `PLUGIN_VERSION` 同步
@@ -185,7 +185,7 @@ icon: https://raw.githubusercontent.com/shenzhuomin9-eng/dsh-web-remote/main/ass
 | 里程碑 | 内容 | 完成定义（DoD） |
 |---|---|---|
 | **M0 现状** | 四卡面板、CF 一键部署、中转工具、80 断言 | ✅ |
-| **M1 健壮性** ✅ | NFR-1 端口让位、NFR-2 自愈、FR-3.2 隧道自动同步 KV、NFR-5 提示语 | ✅ **DoD 达成**：三脚本绿 —— 端口冲突 `verify-port-conflict` **24** 条、隧道漂移 `verify-tunnel-drift` **21** 条、重启自愈 `verify-health` **15** 条；`node scripts/run-all.mjs` 整套 33 套件 / 506 条断言 fail=0 |
+| **M1 健壮性** ✅ | NFR-1 端口让位、NFR-2 自愈、FR-3.2 隧道自动同步 KV、NFR-5 提示语 | ✅ **DoD 达成**：三脚本绿 —— 端口冲突 `verify-port-conflict` **24** 条、隧道漂移 `verify-tunnel-drift` **21** 条、重启自愈 `verify-health` **15** 条；`node scripts/run-all.mjs` 整套 33 套件 / 508 条断言 fail=0 |
 | **M2 陌生用户** 🚧 | 模拟用户旅程脚本 + 文档（安装/配置/排障/设备矩阵） | 脚本与文档已就绪（`verify-user-journey` 31 条 + `docs/device-matrix.md`），但「新装用户 5 分钟内配通」要人工真机冒烟才算数 → 待填表 |
 | **M3 上线** 🚧 | 推送、Release、npm publish、CI 绿 | CI 已绿（ubuntu 全量 verify + windows M1 套件/faults 闸门）；差推送权限、Release、publish |
 | **M4 上架** 🚧 | 市场 PR | YAML 自检 10/10 已绿；差仓库推送后提交 PR |

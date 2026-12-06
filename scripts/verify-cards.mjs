@@ -37,6 +37,22 @@ chk("Cloudflare 有临时隧道 → 按钮「配置 Worker」+ 临时可用",
   Boolean(cfTunneled) && cfTunneled.action.label === "配置 Worker" && cfTunneled.badge === "临时可用",
   cfTunneled && (cfTunneled.action.label + " | " + cfTunneled.badge));
 
+// ---- t50：固定域名 + quick tunnel，进程掉线时卡片不得仍写「可用」 ----
+const cfStale = buildCards({ stateDir: "C:/tmp/none", lanIp: () => "", tailscale: { installed: false },
+  tunnel: "https://abc.trycloudflare.com", worker: { domain: "dsh.example.workers.dev" },
+  cloudflare: { installed: true, running: false, managed: true }, relay: { listening: false } }).find((c) => c.id === "cf-fixed");
+chk("隧道掉线 → 按钮「重新启动隧道」+ 徽标「重连中」+ 自动重连说明",
+  Boolean(cfStale) && cfStale.action.label === "重新启动隧道" && cfStale.action.terminal === false &&
+  cfStale.badge === "重连中" && /自动重连/.test(String(cfStale.note)),
+  cfStale && (cfStale.action.label + " | " + cfStale.badge + " | " + String(cfStale.note).slice(0, 40)));
+const cfAlive = buildCards({ stateDir: "C:/tmp/none", lanIp: () => "", tailscale: { installed: false },
+  tunnel: "https://abc.trycloudflare.com", worker: { domain: "dsh.example.workers.dev" },
+  cloudflare: { installed: true, running: true, managed: true }, relay: { listening: false } }).find((c) => c.id === "cf-fixed");
+chk("隧道在线 → 恢复「可用」且没有重连提示",
+  Boolean(cfAlive) && cfAlive.action.label === "可用" && cfAlive.action.terminal === true &&
+  cfAlive.badge === "" && !/自动重连/.test(String(cfAlive.note)),
+  cfAlive && (cfAlive.action.label + " | " + cfAlive.badge));
+
 // ---- t20/F1：FR-1.5 要求问号说明 ≤60 字（含标点）——四卡全量硬断言，超一个字就 FAIL ----
 const descLens = cards.map((c) => [c.id, Array.from(String(c.desc || "")).length]);
 chk("四张卡 desc 全部 ≤60 字（FR-1.5）", descLens.every(([, n]) => n <= 60), descLens.map(([id, n]) => id + "=" + n).join(" "));

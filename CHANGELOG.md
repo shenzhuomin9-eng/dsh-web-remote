@@ -2,6 +2,22 @@
 
 本文件记录 dsh-web-remote 的可见变更。版本号与 package.json / PLUGIN_VERSION 同步。
 
+## 0.6.3 — 2026-12-06（固定域名隧道掉线自愈）
+
+### 修复
+- **DSH 重启后 Cloudflare 固定域名 502**：`primary.txt` 仍指向旧的 quick tunnel，
+  `cloudflared` 已随进程退出，而 `routes.cloudflare.enabled` 仍为 false，看门狗不托管。
+  现在「已部署 Worker + primary 是 `*.trycloudflare.com`」视为需要隧道在线：
+  启动时自动拉起，退出后由看门狗按退避重连；路由抓到新地址后自己写 `primary.txt`，
+  `tunnel-sync` 随即把新地址写进 Worker KV。
+- **掉线期间卡片仍显示「可用」**：新增 `cloudflare.running` 探测；进程不在时按钮变
+  「重新启动隧道」、徽标「重连中」、说明自动重连窗口，不再让用户对着 502 猜。
+- **掉线时点按钮会误走部署分支**：现在先重新启动隧道（`TUNNEL_STARTING`），
+  不再拿旧地址重新写 KV。
+
+### 测试
+- `verify-cards` 新增 t50：掉线/在线两种卡片文案（42 条断言）。
+
 ## 0.6.2 — 2026-12-06（Tailscale / Cloudflare 卡片可用性）
 
 ### 修复
